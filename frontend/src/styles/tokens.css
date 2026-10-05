@@ -1,0 +1,127 @@
+/* ===========================================================================
+   Design tokens.
+   Palette: cyan-biased cool neutrals -- the neutrals carry a hint of the
+   accent hue so they read as chosen rather than inherited. The accent is a
+   single "signal" blue used for citations, links and focus; semantic
+   good/warn/critical sit off that hue so state never reads as emphasis.
+   =========================================================================== */
+
+:root {
+  /* --- surfaces & ink (light) --- */
+  --paper:        #f6f8f9;
+  --surface:      #ffffff;
+  --surface-sunk: #eef2f4;
+  --line:         #d9e1e5;
+  --line-strong:  #bdcad0;
+  --ink:          #0e1419;
+  --ink-soft:     #32444c;
+  --muted:        #56676f;
+  --muted-faint:  #8b9aa1;
+
+  /* --- accent: "signal" --- */
+  --accent:         #0b6e99;
+  --accent-ink:     #ffffff;
+  --accent-soft:    #e3f0f6;
+  --accent-border:  #9fc8db;
+
+  /* --- semantic state: deliberately off the accent hue --- */
+  --ok:        #1d7a4d;
+  --ok-soft:   #e2f2e9;
+  --warn:      #9a6400;
+  --warn-soft: #f8eedb;
+  --crit:      #a82c2c;
+  --crit-soft: #f8e5e5;
+  --idle:      #7b8a91;
+  --idle-soft: #edf1f2;
+
+  /* --- type --- */
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-sans:    "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono:    "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-2xs: 0.6875rem;  /* 11px -- uppercase labels only */
+  --text-xs:  0.75rem;    /* 12px -- data, metadata */
+  --text-sm:  0.8125rem;  /* 13px -- UI default */
+  --text-base:0.9375rem;  /* 15px -- body copy */
+  --text-lg:  1.0625rem;
+  --text-xl:  1.375rem;
+  --text-2xl: 1.75rem;
+
+  /* --- space (4px base) --- */
+  --s-1: 0.25rem;  --s-2: 0.5rem;   --s-3: 0.75rem;  --s-4: 1rem;
+  --s-5: 1.5rem;   --s-6: 2rem;     --s-7: 3rem;
+
+  --radius:    6px;
+  --radius-sm: 4px;
+  --radius-lg: 10px;
+
+  --shadow-raise: 0 1px 2px rgb(14 20 25 / 0.06), 0 1px 1px rgb(14 20 25 / 0.04);
+  --shadow-pop:   0 4px 16px rgb(14 20 25 / 0.1), 0 1px 3px rgb(14 20 25 / 0.06);
+
+  --rail-left:  256px;
+  --rail-right: 384px;
+  --measure:    68ch;   /* readable line length for assistant prose */
+}
+
+/* Dark: the default "system" setting stamps nothing, so prefers-color-scheme
+   is the only signal. Guarded so an explicit light choice still wins. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper:        #0c1216;
+    --surface:      #131c21;
+    --surface-sunk: #0a0f12;
+    --line:         #24333a;
+    --line-strong:  #35474f;
+    --ink:          #e8eef0;
+    --ink-soft:     #c2d0d5;
+    --muted:        #8ea3ac;
+    --muted-faint:  #64777f;
+
+    --accent:        #4fb3dc;
+    --accent-ink:    #06222e;
+    --accent-soft:   #11303d;
+    --accent-border: #2a6782;
+
+    --ok:        #4cc189;
+    --ok-soft:   #12301f;
+    --warn:      #d79a2b;
+    --warn-soft: #332508;
+    --crit:      #e8706e;
+    --crit-soft: #371616;
+    --idle:      #76888f;
+    --idle-soft: #1a2429;
+
+    --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-pop:   0 6px 20px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* Explicit dark choice wins over a light OS. */
+:root[data-theme="dark"] {
+  --paper:        #0c1216;
+  --surface:      #131c21;
+  --surface-sunk: #0a0f12;
+  --line:         #24333a;
+  --line-strong:  #35474f;
+  --ink:          #e8eef0;
+  --ink-soft:     #c2d0d5;
+  --muted:        #8ea3ac;
+  --muted-faint:  #64777f;
+
+  --accent:        #4fb3dc;
+  --accent-ink:    #06222e;
+  --accent-soft:   #11303d;
+  --accent-border: #2a6782;
+
+  --ok:        #4cc189;
+  --ok-soft:   #12301f;
+  --warn:      #d79a2b;
+  --warn-soft: #332508;
+  --crit:      #e8706e;
+  --crit-soft: #371616;
+  --idle:      #76888f;
+  --idle-soft: #1a2429;
+
+  --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-pop:   0 6px 20px rgb(0 0 0 / 0.5);
+}

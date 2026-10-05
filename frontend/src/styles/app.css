@@ -1,0 +1,182 @@
+/* Layout and component styles.
+   One file, flat class names, no element-vs-class specificity fights. */
+
+/* --- shell ----------------------------------------------------------- */
+.console {
+  display: grid;
+  grid-template-columns: var(--rail-left) minmax(0, 1fr) var(--rail-right);
+  height: 100vh;
+  overflow: hidden;
+}
+
+.main {
+  overflow-y: auto;
+  padding: var(--s-6) var(--s-6) var(--s-7);
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  overflow-y: auto;
+}
+.rail--left  { border-right: 1px solid var(--line); padding: var(--s-4) 0; }
+.rail--right { border-left: 1px solid var(--line); padding: var(--s-5) var(--s-4); gap: var(--s-3); }
+
+.rail__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); }
+.rail__count { color: var(--muted); }
+.rail__intro { color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
+.rail__foot { color: var(--muted-faint); padding: var(--s-3) var(--s-4) 0; }
+
+/* --- brand ----------------------------------------------------------- */
+.brand { display: flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-4) var(--s-5); }
+.brand__mark {
+  width: 14px; height: 14px; border-radius: 3px;
+  background: var(--accent);
+  /* A notch in the mark, echoing the pipeline rail's stepped structure. */
+  clip-path: polygon(0 0, 100% 0, 100% 55%, 55% 55%, 55% 100%, 0 100%);
+}
+.brand__name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-base);
+  letter-spacing: -0.02em;
+}
+
+/* --- nav ------------------------------------------------------------- */
+.nav { list-style: none; margin: 0; padding: 0 var(--s-2); display: flex; flex-direction: column; gap: 1px; }
+.nav__item {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
+  width: 100%; padding: var(--s-2) var(--s-3);
+  background: none; border: 0; border-radius: var(--radius-sm);
+  color: var(--ink-soft); font-size: var(--text-sm); text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.nav__item:hover:not(:disabled) { background: var(--surface-sunk); }
+.nav__item[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.nav__item:disabled { color: var(--muted-faint); cursor: default; }
+.nav__phase { color: var(--muted-faint); }
+
+/* --- pipeline rail --------------------------------------------------- */
+.stages { list-style: none; margin: 0; padding: 0; }
+
+.stage { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--s-3); }
+
+/* The connector is what turns nine rows into one sequence. */
+.stage__gutter { position: relative; display: flex; justify-content: center; }
+.stage__gutter::before {
+  content: "";
+  position: absolute; top: 20px; bottom: -4px; left: 50%;
+  width: 1px; background: var(--line);
+  transform: translateX(-50%);
+}
+.stage:last-child .stage__gutter::before { display: none; }
+
+.stage__marker {
+  display: grid; place-items: center;
+  width: 20px; height: 20px; margin-top: 1px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  position: relative; z-index: 1;
+}
+.stage--built .stage__marker {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.stage--stubbed .stage__marker { border-color: var(--warn); color: var(--warn); }
+
+.stage__body { padding-bottom: var(--s-4); min-width: 0; }
+.stage__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.stage__name { font-size: var(--text-sm); font-weight: 600; }
+.stage__role { color: var(--muted); font-size: var(--text-xs); line-height: 1.45; margin-top: 2px; }
+.stage__meta { color: var(--muted-faint); margin-top: var(--s-1); }
+.stage--planned .stage__name { color: var(--muted); font-weight: 500; }
+
+/* --- views ----------------------------------------------------------- */
+.view { max-width: 920px; }
+.view__head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: var(--s-4); margin-bottom: var(--s-5);
+}
+.view__sub { color: var(--muted); font-size: var(--text-base); margin-top: var(--s-1); max-width: var(--measure); }
+
+.btn {
+  padding: var(--s-2) var(--s-3);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink-soft);
+  font-size: var(--text-sm); font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.btn:hover:not(:disabled) { background: var(--surface-sunk); border-color: var(--muted-faint); }
+.btn:disabled { color: var(--muted-faint); cursor: default; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--s-4);
+}
+
+.component { padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); }
+.component__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.component__head h4 { text-transform: capitalize; }
+.component__detail {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-left: 2px solid var(--warn);
+  padding: var(--s-2) var(--s-3);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-size: var(--text-xs);
+}
+
+/* --- key/value data -------------------------------------------------- */
+.kv { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.kv__row {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--s-3);
+  padding: 3px 0;
+  border-bottom: 1px dotted var(--line);
+}
+.kv__row:last-child { border-bottom: 0; }
+.kv dt { color: var(--muted); font-size: var(--text-xs); }
+.kv dd { margin: 0; color: var(--ink-soft); text-align: right; word-break: break-all; }
+.kv__group { display: flex; flex-direction: column; gap: var(--s-1); }
+
+/* --- notices --------------------------------------------------------- */
+.notice {
+  display: flex; flex-direction: column; gap: var(--s-1);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--radius);
+  border: 1px solid;
+  font-size: var(--text-sm);
+  margin-bottom: var(--s-4);
+}
+.notice--crit {
+  color: var(--crit);
+  background: var(--crit-soft);
+  border-color: color-mix(in oklab, var(--crit) 35%, transparent);
+}
+.notice span { color: var(--ink-soft); }
+
+/* --- narrow viewports ------------------------------------------------ */
+@media (max-width: 1100px) {
+  .console { grid-template-columns: var(--rail-left) minmax(0, 1fr); }
+  .rail--right { display: none; }
+}
+@media (max-width: 760px) {
+  .console { grid-template-columns: minmax(0, 1fr); }
+  .rail--left { display: none; }
+  .main { padding: var(--s-4); }
+}

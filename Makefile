@@ -1,0 +1,76 @@
+# One command to start the system, one command to run the evaluation (Section 16).
+.DEFAULT_GOAL := help
+SHELL := /bin/bash
+export PYTHONPATH := backend:.
+
+.PHONY: help setup up down api worker frontend db-setup db-start db-stop db-status db-reset \
+        migrate migration test test-all lint format typecheck check eval train-nlp llm-models clean
+
+help: ## Show this help
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
+		| awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+
+# ---------------------------------------------------------------- setup ----
+setup: ## First-time setup: deps, local Postgres + pgvector, migrations
+	uv sync --extra ml --group dev
+	./scripts/db.sh setup
+	$(MAKE) migrate
+	@test -f .env || (cp .env.example .env && echo "created .env from .env.example")
+	@echo "Setup complete. 'make up' starts everything."
+
+# ------------------------------------------------------------------ run ----
+up: ## Start database, API and frontend together (Ctrl-C stops all)
+	./scripts/dev.sh
+
+down: db-stop ## Stop the database (API/frontend stop with Ctrl-C)
+
+api: ## API only, with reload
+	uv run uvicorn app.main:app --app-dir backend --reload --port 8000
+
+worker: ## Reminder scheduler only
+	uv run python -m worker.main
+
+frontend: ## Frontend dev server only
+	cd frontend && pnpm dev
+
+# ------------------------------------------------------------ database ----
+db-setup: ## Build pgvector and initialise the userspace cluster
+	./scripts/db.sh setup
+db-start: ## Start the userspace Postgres
+	./scripts/db.sh start
+db-stop: ## Stop the userspace Postgres
+	./scripts/db.sh stop
+db-status: ## Is the database up, and which pgvector version
+	./scripts/db.sh status
+db-reset: ## Drop and recreate uni_dev (destructive, prompts first)
+	./scripts/db.sh reset
+
+migrate: ## Apply migrations to head
+	uv run alembic upgrade head
+migration: ## Autogenerate a migration: make migration m="what changed"
+	uv run alembic revision --autogenerate -m "$(m)"
+
+# ----------------------------------------------------------- quality ----
+test: ## Unit and integration tests (no API key, no network)
+	uv run pytest -q
+test-all: ## Also run the live-LLM smoke tests (needs credentials)
+	uv run pytest -q -m "live_llm or not live_llm"
+lint: ## Lint
+	uv run ruff check backend eval nlp worker
+format: ## Format
+	uv run ruff format backend eval nlp worker
+typecheck: ## Type check
+	uv run mypy
+check: lint typecheck test ## Everything CI runs
+
+# -------------------------------------------------------------- project ----
+eval: ## Run the full evaluation harness and write eval/results/
+	uv run python -m eval.runner --all
+train-nlp: ## Train the intent classifier and entity tagger
+	uv run python -m nlp.train.run_all
+llm-models: ## List the models each configured provider actually offers
+	uv run python -m scripts.list_models
+
+clean: ## Remove caches (keeps the database and trained artifacts)
+	find . -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+	rm -rf .pytest_cache .ruff_cache .mypy_cache

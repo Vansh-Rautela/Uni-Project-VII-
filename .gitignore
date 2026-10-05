@@ -1,0 +1,37 @@
+# --- local database and compiled extension (project-local Postgres) ---
+.pgdata/
+.pgext/
+.vendor/
+
+# --- secrets ---
+.env
+.env.local
+
+# --- python ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# --- trained model weights: reproducible via `make train-nlp` ---
+# The manifest IS tracked, so every reported number maps to a known artifact.
+nlp/artifacts/**
+!nlp/artifacts/.gitkeep
+!nlp/artifacts/manifest.json
+
+# --- uploaded documents ---
+var/
+storage/
+
+# --- node ---
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# --- eval outputs: committed deliberately (Section 16: reproducible numbers) ---
+# eval/results/ is tracked.
+
+.DS_Store

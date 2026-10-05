@@ -1,0 +1,143 @@
+# Grounded — conversational AI and autonomous agent platform
+
+Turns a natural-language instruction into a context-aware, grounded, verified,
+multi-step action. The anchor use case is a **document + task assistant**:
+upload documents, ask questions about them, extract facts such as deadlines,
+compare documents, and create tasks and reminders from what was found.
+
+The contribution is combining conversational memory, grounded RAG,
+supervisor-coordinated agents, controlled tool calling and explicit
+verification in one architecture — and then **evaluating them together** on
+multi-step scenarios rather than in isolation.
+
+> **Status: Phase 0 of 10 complete (foundations).**
+> Built: configuration, structured logging, the four-provider LLM abstraction,
+> embeddings, the 11-table schema with pgvector, health reporting, the reminder
+> worker, and the frontend shell with its design system.
+> Not built yet: NLP layer, RAG, memory, agents, tools, verification, chat.
+> `docs/ARCHITECTURE.md` marks every layer's real status.
+
+B.Tech minor project (two students). A functional proof of concept for an
+academic NLP course — built to be correct, explainable and measurable, not to
+be a production system.
+
+---
+
+## Setup
+
+Requires **PostgreSQL 18+** client and server binaries, `uv`, `pnpm` and a C
+compiler. No Docker, no `sudo`, no system services.
+
+```bash
+make setup              # deps, local Postgres + pgvector, migrations, .env
+cd frontend && pnpm install && cd ..
+make up                 # database + API + frontend; Ctrl-C stops everything
+```
+
+`make setup` compiles pgvector into `.pgext/` and `initdb`s a cluster into
+`.pgdata/` on port **5433**, owned by your user. It touches nothing outside the
+repository. This relies on PostgreSQL 18's `extension_control_path`; on 17 or
+older, install pgvector system-wide instead (`scripts/db.sh` checks and says
+so).
+
+Then open <http://localhost:5173>. API docs are at
+<http://localhost:8000/docs>.
+
+### No API key is required
+
+The default configuration runs entirely locally against Ollama, and the test
+suite runs against a deterministic `FakeLLM`. Hosted providers are opt-in.
+
+```bash
+make llm-models         # which models each configured provider actually offers
+```
+
+To use a hosted provider, put a key in `.env` and point one or more agents at
+it. Routing is per agent, so the Supervisor can run on a frontier model while
+the rest stay local:
+
+```ini
+ANTHROPIC_API_KEY=sk-ant-...
+LLM_DEFAULT=ollama:qwen2.5:7b-instruct
+LLM_SUPERVISOR=anthropic:claude-opus-5
+```
+
+Supported: `anthropic`, `groq`, `gemini`, `ollama`, and `fake` for tests.
+
+---
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `make up` | Database, API and frontend together |
+| `make api` / `make frontend` / `make worker` | One process at a time |
+| `make test` | Unit and integration tests — no API key, no network |
+| `make check` | Everything CI runs: lint, type check, tests |
+| `make eval` | Full evaluation harness → `eval/results/` *(phase 1)* |
+| `make train-nlp` | Fine-tune the intent classifier and entity tagger *(phase 3)* |
+| `make llm-models` | List each provider's available model ids |
+| `make db-status` / `db-start` / `db-stop` | The local cluster |
+| `make migrate` | Apply migrations |
+| `make help` | All targets |
+
+### Testing
+
+```bash
+make test          # 55 tests, ~0.6s
+```
+
+Markers: `needs_db` (local cluster), `needs_ml` (the `[ml]` extra),
+`live_llm` (real provider credentials; deselected by default).
+
+CI runs lint, type check and the 40 tests that need neither a database nor
+credentials. The database-backed tests need PostgreSQL 18 plus a userspace
+pgvector build, which a hosted runner does not have — so they run locally via
+`make check` and not in CI. This gap is real and recorded in
+`docs/DECISIONS.md` #22 rather than hidden.
+
+---
+
+## Layout
+
+```
+backend/app/
+  core/          config, logging, LLMClient (4 providers + fake), Embedder
+  api/           routers, auth, schemas
+  nlp/           inference wrappers, normaliser, resolver, ambiguity   (phase 3)
+  memory/        short-term, long-term, write policy                   (phase 5)
+  rag/           ingestion, chunking, retrieval, sufficiency           (phase 4)
+  agents/        supervisor, knowledge, task, analysis, verification   (phase 6)
+  tools/         schemas, validators, executor, audit                  (phase 1/7)
+  verification/  action read-back and grounding checkers               (phase 8)
+  graph/         LangGraph wiring and AgentState                       (phase 1)
+  db/            models, migrations, repositories
+worker/          reminder scheduler (separate process, SKIP LOCKED)
+nlp/             dataset, training scripts, baselines, DATASET_CARD.md
+eval/            scenarios, metrics, runner, ablations, results
+frontend/        React + Vite + TypeScript console
+docs/            ARCHITECTURE.md, DECISIONS.md, DESIGN.md, EVAL_REPORT.md
+```
+
+## Documentation
+
+* **`docs/ARCHITECTURE.md`** — layers, the LLM boundary, data invariants, and
+  what is actually implemented.
+* **`docs/DECISIONS.md`** — every decision with its reason, including the two
+  measured findings that shape all agent contracts (#7, #8) and the
+  specification contradictions that had to be resolved (#16, #18, #19).
+* **`docs/DESIGN.md`** — the frontend's palette, type and layout rationale.
+
+## Out of scope
+
+Enforced in code and documentation: unrestricted access to external systems,
+autonomous financial/legal/medical decisions, training a foundation model from
+scratch, native mobile apps, and unrestricted code execution by the LLM.
+
+## Honesty policy
+
+Metrics, latencies and accuracy figures in any report come from real runs of
+the harness in `eval/`. Nothing is estimated and presented as measured. The
+NLP dataset is synthetic plus hand-checked and is labelled as such everywhere
+it appears. Where a component turns out **not** to help, the evaluation report
+says so.

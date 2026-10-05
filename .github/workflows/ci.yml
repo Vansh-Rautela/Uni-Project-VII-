@@ -1,0 +1,55 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      # Deliberately WITHOUT the [ml] extra: CI must pass with no API key, no
+      # model weights and no torch. See docs/DECISIONS.md #4 and #22.
+      - name: Install dependencies
+        run: uv sync --group dev
+
+      - name: Lint
+        run: uv run ruff check backend eval nlp worker
+
+      - name: Format check
+        run: uv run ruff format --check backend eval nlp worker
+
+      - name: Type check
+        run: uv run mypy
+
+      # Database-backed tests need PostgreSQL 18 plus a userspace pgvector
+      # build; the `needs_db` marker excludes them here. `make check` runs the
+      # full suite locally. Stated plainly rather than papered over.
+      - name: Tests (no credentials, no database)
+        run: uv run pytest -q -m "not needs_db and not live_llm and not needs_ml"
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm exec tsc --noEmit
+        working-directory: frontend
+      - run: pnpm build
+        working-directory: frontend
