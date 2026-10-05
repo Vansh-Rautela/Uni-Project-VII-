@@ -7,7 +7,7 @@ else -- Section 8 forbids taking it from model output.
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,7 @@ from app.core.config import Settings, get_settings
 from app.core.embedder import BaseEmbedder
 from app.core.llm.registry import LLMRegistry
 from app.db.session import get_db
+from app.nlp.analyzer import NLPAnalyzer
 
 
 def get_registry(request: Request) -> LLMRegistry:
@@ -28,6 +29,21 @@ def get_embedder(request: Request) -> BaseEmbedder | None:
     return embedder
 
 
+def get_analyzer(request: Request) -> NLPAnalyzer | None:
+    analyzer: NLPAnalyzer | None = getattr(request.app.state, "nlp_analyzer", None)
+    return analyzer
+
+
+def get_nlp_models(request: Request) -> tuple[Any, Any]:
+    """The two fine-tuned wrappers, for /health to report on."""
+    return (
+        getattr(request.app.state, "intent_classifier", None),
+        getattr(request.app.state, "entity_tagger", None),
+    )
+
+
+AnalyzerDep = Annotated["NLPAnalyzer | None", Depends(get_analyzer)]
+NlpModelsDep = Annotated[tuple[Any, Any], Depends(get_nlp_models)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 DbDep = Annotated[AsyncSession, Depends(get_db)]
 RegistryDep = Annotated[LLMRegistry, Depends(get_registry)]

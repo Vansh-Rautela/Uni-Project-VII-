@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status: Phase 2 of 10.** This document describes the intended architecture
+> **Status: Phase 3 of 10.** This document describes the intended architecture
 > and marks, per layer, what is actually implemented. Anything marked
 > *planned* does not exist yet. Nothing here claims a capability the code does
 > not have.
@@ -58,7 +58,7 @@ LLM calls. Crossing that line always goes through a typed contract.
 | Evaluation harness | `eval/` | **built** |
 | Agent contracts | `app/agents/contracts.py` | **built** |
 | NLP dataset, baselines and metrics | `nlp/` | **built** |
-| NLP understanding (runtime) | `app/nlp/` | stub — phase 3 |
+| NLP understanding (runtime) | `app/nlp/` | **built** |
 | Conversational memory (long-term) | `app/memory/` | phase 5 |
 | PDF/DOCX ingestion, rerank, hybrid search | `app/rag/` | phase 4 |
 | The five separate agents | `app/agents/` | phase 6 |
@@ -170,6 +170,33 @@ entity F1: both tasks looked solved, and the fine-tuned models Phase 3 exists
 to evaluate would have had nothing to improve on. The gap between validation
 and test is now the measurement (DECISIONS #34).
 
+### The runtime layer
+
+`backend/app/nlp/` runs in the request path. Five components, in the order
+their data dependencies require:
+
+| Component | What it does | Measured at |
+|---|---|---|
+| `models.py` | Fine-tuned intent classifier and entity tagger, loaded lazily | 0.848 macro-F1 / 0.785 F1 |
+| `reference.py` | Rule resolver + LLM rewrite, behind one interface | 0.944 antecedent recovered |
+| `temporal.py` | Deterministic normalisation. **The LLM never does date arithmetic** | 48/48 resolved, ~3 ms |
+| `ambiguity.py` | Three signals: missing slots, unresolved references, uncertainty across the write boundary | P 1.000 / R 0.850 |
+| `analyzer.py` | Assembles `NLPAnalysis` and records which path produced each field | — |
+
+Every stage degrades rather than fails. A missing artifact falls back to the
+LLM; a missing LLM falls back to a rule; `/health` reports which models are
+actually loaded, and the trace records the source of every field so an
+evaluation cannot mistake a fallback's output for a trained model's.
+
+**The hybrid policy** answers from the fine-tuned classifier when its
+confidence clears a threshold and defers to the LLM otherwise. This is a
+measured tradeoff, not a preference: ~8 ms against ~1400 ms for the LLM, for
+a few points of macro-F1. The threshold is tuned on validation only.
+
+**The ambiguity gate short-circuits the lifecycle before any agent runs**, so
+an ambiguous request proposes no tool and writes nothing. Asserted by a test
+that checks the trace contains no `agents` stage and no tool calls.
+
 ### Scoring
 
 Entity scoring is span-level exact match on **characters**, not BIO tags, so
@@ -177,3 +204,18 @@ two systems with different tokenizers are not scored differently for that
 reason alone. The scorer separates the two near-miss modes — right characters
 with the wrong label, versus right label with the wrong boundary — because a
 single F1 cannot distinguish them and the error analysis needs to.
+
+
+### What the numbers do and do not establish
+
+`make nlp-variance` regenerates the dataset under five seeds and reports the
+paired per-seed difference. It matters because the test split is 217 examples
+from 38 held-out templates, and which templates land there moves a rule-based
+baseline by more than most modelling choices do — regenerating the dataset
+once moved the keyword baseline from 0.732 to 0.840 macro-F1 with no code
+change.
+
+Fine-tuning beats TF-IDF on **5 of 5 seeds** (+0.124 mean). It beats the
+keyword baseline on only **3 of 5** (+0.042 mean, range −0.013 to +0.142), so
+that comparison is **not** established on this data. The evaluation report
+says so rather than quoting the seed that happens to favour it.

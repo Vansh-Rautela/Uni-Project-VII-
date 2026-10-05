@@ -1,0 +1,122 @@
+{
+  "runs": [
+    {
+      "seed": 20251005,
+      "test_size": 217,
+      "rule": {
+        "accuracy": 0.8248847926267281,
+        "macro_f1": 0.8401271459318804
+      },
+      "tfidf": {
+        "accuracy": 0.7419354838709677,
+        "macro_f1": 0.7364540448141218,
+        "chosen_C": 1.0
+      },
+      "finetuned": {
+        "accuracy": 0.8433,
+        "macro_f1": 0.8378
+      }
+    },
+    {
+      "seed": 7,
+      "test_size": 217,
+      "rule": {
+        "accuracy": 0.7880184331797235,
+        "macro_f1": 0.8018182502111977
+      },
+      "tfidf": {
+        "accuracy": 0.7695852534562212,
+        "macro_f1": 0.768763039552441,
+        "chosen_C": 8.0
+      },
+      "finetuned": {
+        "accuracy": 0.8433,
+        "macro_f1": 0.8384
+      }
+    },
+    {
+      "seed": 1337,
+      "test_size": 217,
+      "rule": {
+        "accuracy": 0.7557603686635944,
+        "macro_f1": 0.7563205152450989
+      },
+      "tfidf": {
+        "accuracy": 0.7050691244239631,
+        "macro_f1": 0.7038552005949101,
+        "chosen_C": 0.5
+      },
+      "finetuned": {
+        "accuracy": 0.8018,
+        "macro_f1": 0.8015
+      }
+    },
+    {
+      "seed": 42,
+      "test_size": 217,
+      "rule": {
+        "accuracy": 0.880184331797235,
+        "macro_f1": 0.8865950895389352
+      },
+      "tfidf": {
+        "accuracy": 0.7649769585253456,
+        "macro_f1": 0.7686377959755109,
+        "chosen_C": 1.0
+      },
+      "finetuned": {
+        "accuracy": 0.871,
+        "macro_f1": 0.8738
+      }
+    },
+    {
+      "seed": 2718,
+      "test_size": 217,
+      "rule": {
+        "accuracy": 0.7327188940092166,
+        "macro_f1": 0.7453858797203676
+      },
+      "tfidf": {
+        "accuracy": 0.6543778801843319,
+        "macro_f1": 0.6392117860483678,
+        "chosen_C": 1.0
+      },
+      "finetuned": {
+        "accuracy": 0.8848,
+        "macro_f1": 0.887
+      }
+    }
+  ],
+  "summary": {
+    "rule": {
+      "mean": 0.806,
+      "min": 0.7454,
+      "max": 0.8866,
+      "spread": 0.1412,
+      "stdev": 0.0588,
+      "n_seeds": 5
+    },
+    "tfidf": {
+      "mean": 0.7234,
+      "min": 0.6392,
+      "max": 0.7688,
+      "spread": 0.1296,
+      "stdev": 0.0542,
+      "n_seeds": 5
+    },
+    "finetuned": {
+      "mean": 0.8477,
+      "min": 0.8015,
+      "max": 0.887,
+      "spread": 0.0855,
+      "stdev": 0.0337,
+      "n_seeds": 5
+    }
+  },
+  "seeds": [
+    20251005,
+    7,
+    1337,
+    42,
+    2718
+  ]
+}

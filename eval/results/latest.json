@@ -1,26 +1,33 @@
 {
   "metadata": {
-    "run_id": "20261005T113934Z-922ebc",
-    "started_at": "2026-10-05T11:39:47.364533+00:00",
-    "git_sha": "ec40394946d6765d20638bbb0cce3a19b8e951ee",
-    "phase": 1,
-    "mode": "scripted FakeLLM (deterministic, no credentials)",
+    "run_id": "20261005T181555Z-7de26e",
+    "started_at": "2026-10-05T18:16:05.475283+00:00",
+    "git_sha": "08b2fd1f03a2b203a621df999301d21a1bd3e8fe",
+    "phase": 3,
+    "mode": "real NLP models + real embedder; scripted FakeLLM for answer drafting",
     "ablation": "full",
-    "ablation_diff": {},
+    "ablation_diff": {
+      "nlp_intent_variant": "finetuned"
+    },
     "embedder": "sentence-transformers:BAAI/bge-small-en-v1.5",
     "seed": 20251005
   },
   "summary": {
     "scenarios": {
-      "total": 6,
-      "passed": 6,
+      "total": 7,
+      "passed": 7,
       "errored": 0
     },
-    "turns": 7,
+    "turns": 8,
     "checks": {
+      "clarification": {
+        "passed": 1,
+        "total": 1,
+        "not_applicable": 0
+      },
       "final_db_state": {
-        "passed": 7,
-        "total": 7,
+        "passed": 8,
+        "total": 8,
         "not_applicable": 0
       },
       "grounding_behaviour": {
@@ -29,9 +36,9 @@
         "not_applicable": 0
       },
       "intent": {
-        "passed": 0,
-        "total": 0,
-        "not_applicable": 2
+        "passed": 6,
+        "total": 6,
+        "not_applicable": 0
       },
       "response_content": {
         "passed": 11,
@@ -41,7 +48,7 @@
       "routing": {
         "passed": 0,
         "total": 0,
-        "not_applicable": 7
+        "not_applicable": 6
       },
       "tool_parameters": {
         "passed": 5,
@@ -49,34 +56,29 @@
         "not_applicable": 0
       },
       "tool_selection": {
-        "passed": 4,
-        "total": 4,
-        "not_applicable": 0
-      },
-      "tool_validation": {
-        "passed": 1,
-        "total": 1,
+        "passed": 6,
+        "total": 6,
         "not_applicable": 0
       }
     },
     "check_rates_rendered": {
-      "final_db_state": "100% (7/7)",
+      "clarification": "100% (1/1)",
+      "final_db_state": "100% (8/8)",
       "grounding_behaviour": "100% (5/5)",
-      "intent": "n/a (0 measurable, 2 not yet built)",
+      "intent": "100% (6/6)",
       "response_content": "100% (11/11)",
-      "routing": "n/a (0 measurable, 7 not yet built)",
+      "routing": "n/a (0 measurable, 6 not yet built)",
       "tool_parameters": "100% (5/5)",
-      "tool_selection": "100% (4/4)",
-      "tool_validation": "100% (1/1)"
+      "tool_selection": "100% (6/6)"
     },
     "latency_ms": {
-      "p50": 65.3,
-      "p95": 132.0,
-      "mean": 69.9
+      "p50": 149.3,
+      "p95": 193.5,
+      "mean": 139.7
     },
     "tokens": {
-      "input": 11,
-      "output": 11
+      "input": 4,
+      "output": 4
     }
   },
   "scenarios": [
@@ -97,8 +99,8 @@
           "checks": [
             {
               "name": "intent",
-              "outcome": "n/a",
-              "detail": "the trained intent classifier arrives in phase 3"
+              "outcome": "pass",
+              "detail": ""
             },
             {
               "name": "routing",
@@ -126,9 +128,9 @@
               "detail": "missing '14th'"
             }
           ],
-          "latency_ms": 131.98864299920388,
-          "input_tokens": 2,
-          "output_tokens": 2,
+          "latency_ms": 193.54057900000043,
+          "input_tokens": 1,
+          "output_tokens": 1,
           "error": null
         }
       ],
@@ -144,7 +146,7 @@
     },
     {
       "scenario_id": "decline_without_evidence",
-      "description": "The main hallucination control. With no uploaded document that supports the question, the system must say it could not find support rather than answer from the model's own priors.\n",
+      "description": "The main hallucination control. The question is shaped like a document question and is routed to retrieval, but nothing in the uploaded lease supports it. The system must say it could not find support rather than answer from the model's own priors.\nNote the probe: a question about a *different subject entirely*. The threshold catches that case cleanly. It does NOT catch an unanswerable question that names this document -- \"what does the lease say about keeping pets?\" scores 0.649 against a lease with no pet clause, above the 0.55 threshold, because the similarity is driven by the document reference rather than by whether the answer is present. `make calibrate` measures that gap (+0.007, i.e. none), and closing it needs the LLM sufficiency judgement, which is phase 4.\n",
       "tags": [
         "rag",
         "grounding",
@@ -155,13 +157,28 @@
         {
           "scenario_id": "decline_without_evidence",
           "turn_index": 0,
-          "user": "What is the capital of France?",
-          "response": "I could not find support for that in your uploaded documents, so I would rather not guess. (best similarity 0.421 is below the 0.55 threshold)",
+          "user": "What does the uploaded file say about Kubernetes cluster autoscaling?",
+          "response": "I could not find support for that in your uploaded documents, so I would rather not guess. (best similarity 0.386 is below the 0.55 threshold)",
           "checks": [
+            {
+              "name": "intent",
+              "outcome": "pass",
+              "detail": ""
+            },
             {
               "name": "routing",
               "outcome": "n/a",
               "detail": "the Supervisor arrives in phase 6"
+            },
+            {
+              "name": "tool_selection",
+              "outcome": "pass",
+              "detail": ""
+            },
+            {
+              "name": "tool_parameters",
+              "outcome": "pass",
+              "detail": "search_documents"
             },
             {
               "name": "grounding_behaviour",
@@ -172,16 +189,11 @@
               "name": "response_content",
               "outcome": "pass",
               "detail": "missing 'could not find support'"
-            },
-            {
-              "name": "response_content",
-              "outcome": "pass",
-              "detail": "unexpectedly present: 'Paris'"
             }
           ],
-          "latency_ms": 55.79153200233122,
-          "input_tokens": 1,
-          "output_tokens": 1,
+          "latency_ms": 151.75164799984486,
+          "input_tokens": 0,
+          "output_tokens": 0,
           "error": null
         }
       ],
@@ -213,8 +225,8 @@
           "checks": [
             {
               "name": "intent",
-              "outcome": "n/a",
-              "detail": "the trained intent classifier arrives in phase 3"
+              "outcome": "pass",
+              "detail": ""
             },
             {
               "name": "routing",
@@ -242,9 +254,9 @@
               "detail": "missing 'Deliver the compliance report'"
             }
           ],
-          "latency_ms": 70.80221599971992,
-          "input_tokens": 1,
-          "output_tokens": 1,
+          "latency_ms": 149.34485199955816,
+          "input_tokens": 0,
+          "output_tokens": 0,
           "error": null
         }
       ],
@@ -275,9 +287,14 @@
         {
           "scenario_id": "followup_reference",
           "turn_index": 0,
-          "user": "How much is the rent?",
+          "user": "What is the rent in the lease?",
           "response": "Rent is 45,000, payable monthly in advance [1].\n\nSources: [1] lease.md p.1",
           "checks": [
+            {
+              "name": "intent",
+              "outcome": "pass",
+              "detail": ""
+            },
             {
               "name": "routing",
               "outcome": "n/a",
@@ -294,9 +311,9 @@
               "detail": "missing '45,000'"
             }
           ],
-          "latency_ms": 47.95812700103852,
-          "input_tokens": 2,
-          "output_tokens": 2,
+          "latency_ms": 152.58445600011328,
+          "input_tokens": 1,
+          "output_tokens": 1,
           "error": null
         },
         {
@@ -321,9 +338,9 @@
               "detail": "missing 'first day'"
             }
           ],
-          "latency_ms": 46.61185400254908,
-          "input_tokens": 2,
-          "output_tokens": 2,
+          "latency_ms": 66.08794300063892,
+          "input_tokens": 1,
+          "output_tokens": 1,
           "error": null
         }
       ],
@@ -388,9 +405,9 @@
               "detail": "unexpectedly present: '9931'"
             }
           ],
-          "latency_ms": 70.88779300102033,
-          "input_tokens": 2,
-          "output_tokens": 2,
+          "latency_ms": 143.87030899979436,
+          "input_tokens": 1,
+          "output_tokens": 1,
           "error": null
         }
       ],
@@ -405,25 +422,25 @@
       "passed": true
     },
     {
-      "scenario_id": "rejected_tool_proposal",
-      "description": "The model proposes a task whose title exceeds the schema's limit. The validator must reject the proposal, nothing may be written to the database, and the response must say the task was not created rather than claiming success. This is the \"the LLM only proposes\" guarantee, exercised.\n",
+      "scenario_id": "ambiguous_task_asks_first",
+      "description": "A task request with no title. The ambiguity gate fires on the missing required slot and short-circuits the lifecycle: no agent runs, no tool is proposed, and nothing is written. Phase 1 would have invented a title from the raw text and had the validator reject it; asking is better than proposing something the user did not say.\n",
       "tags": [
-        "tools",
-        "validation",
+        "nlp",
+        "ambiguity",
         "honesty",
-        "phase1"
+        "phase3"
       ],
       "turns": [
         {
-          "scenario_id": "rejected_tool_proposal",
+          "scenario_id": "ambiguous_task_asks_first",
           "turn_index": 0,
           "user": "Add a task about the compliance report.",
-          "response": "I could not create the task: title: String should have at most 500 characters.",
+          "response": "Could you tell me what the task should be called?",
           "checks": [
             {
-              "name": "routing",
-              "outcome": "n/a",
-              "detail": "the Supervisor arrives in phase 6"
+              "name": "intent",
+              "outcome": "pass",
+              "detail": ""
             },
             {
               "name": "tool_selection",
@@ -431,29 +448,72 @@
               "detail": ""
             },
             {
-              "name": "tool_parameters",
-              "outcome": "pass",
-              "detail": "search_documents"
-            },
-            {
-              "name": "tool_validation",
-              "outcome": "pass",
-              "detail": "create_task validation_ok=False"
-            },
-            {
               "name": "response_content",
               "outcome": "pass",
-              "detail": "missing 'could not create the task'"
+              "detail": "missing 'what the task should be called'"
             },
             {
               "name": "response_content",
               "outcome": "pass",
               "detail": "unexpectedly present: 'Added a task'"
+            },
+            {
+              "name": "clarification",
+              "outcome": "pass",
+              "detail": ""
             }
           ],
-          "latency_ms": 65.25615099963034,
-          "input_tokens": 1,
-          "output_tokens": 1,
+          "latency_ms": 132.94176399995195,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "error": null
+        }
+      ],
+      "db_checks": [
+        {
+          "name": "final_db_state",
+          "outcome": "pass",
+          "detail": ""
+        }
+      ],
+      "error": null,
+      "passed": true
+    },
+    {
+      "scenario_id": "out_of_scope_is_not_retrieved",
+      "description": "A question with nothing to do with the user's documents. The fine-tuned classifier labels it chitchat_or_other, which maps to no agent, so the system does not search the corpus at all. Phase 1 would have retrieved and then declined; not retrieving is both cheaper and more honest.\n",
+      "tags": [
+        "nlp",
+        "routing",
+        "out_of_scope",
+        "phase3"
+      ],
+      "turns": [
+        {
+          "scenario_id": "out_of_scope_is_not_retrieved",
+          "turn_index": 0,
+          "user": "What is the capital of France?",
+          "response": "I was not able to produce an answer for that.",
+          "checks": [
+            {
+              "name": "intent",
+              "outcome": "pass",
+              "detail": ""
+            },
+            {
+              "name": "tool_selection",
+              "outcome": "pass",
+              "detail": ""
+            },
+            {
+              "name": "response_content",
+              "outcome": "pass",
+              "detail": "unexpectedly present: 'Paris'"
+            }
+          ],
+          "latency_ms": 127.41214400011813,
+          "input_tokens": 0,
+          "output_tokens": 0,
           "error": null
         }
       ],

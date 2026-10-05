@@ -12,6 +12,7 @@ retrieval reports insufficient evidence rather than answering anyway.
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -235,10 +236,54 @@ def make_run_agents(deps: GraphDeps) -> NodeFn:
 
 
 def _task_title(state: AgentState) -> str | None:
-    """The stub analysis carries the proposed title in its trace detail."""
-    for event in state.trace:
-        if event.stage == "nlp":
-            title = event.detail.get("task_title")
-            if isinstance(title, str) and title.strip():
-                return title.strip()
+    """The title for a new task, from the NLP layer's TASK_TITLE entity.
+
+    Falls back to the resolved standalone query when the intent is clearly
+    task creation but the tagger found no title span -- without a tagger
+    (CI, or before `make train-nlp`) that is the only signal available, and
+    refusing to act on it would make the degraded path useless rather than
+    merely weaker.
+    """
+    analysis = state.nlp_analysis
+    if analysis is None:
+        return None
+    for entity in analysis.entities:
+        if entity.label == "TASK_TITLE" and entity.text.strip():
+            return _as_title(entity.text)
+    if analysis.intent == Intent.CREATE_TASK.value:
+        query = (analysis.standalone_query or state.raw_input).strip()
+        return _as_title(query[:500]) if query else None
     return None
+
+
+#: Imperatives that introduce a task rather than name one. Stripped from the
+#: fallback title: a task list entry reading "Add a task for the compliance
+#: report" names the request, not the work.
+_TASK_PREFIX = re.compile(
+    r"^\s*(?:(?:please|could you|can you|i need you to|hey|ok so)\s+)*"
+    r"(?:(?:add|create|make|put|set up|start)\s+(?:a\s+|an\s+)?(?:new\s+)?task\s*"
+    r"(?:to|for|about|called|titled|:)?"
+    r"|new task\s*:?|to-?do\s*:?|task\s*:|i need to|i should|remind me to)\s+",
+    re.I,
+)
+_LIST_SUFFIX = re.compile(r"\s+(?:to|on)\s+(?:my|the)\s+(?:list|todo list)\s*$", re.I)
+#: "Add X to my list" -- only strippable once the list suffix identifies the
+#: leading verb as framing rather than part of the task.
+_BARE_ADD = re.compile(r"^\s*(?:add|put)\s+", re.I)
+
+
+def _as_title(text: str) -> str:
+    """Normalise a span or query into a task title.
+
+    The span is copied verbatim from the user's text, which is usually
+    mid-sentence and therefore lowercase; a task list reads badly when every
+    entry starts lowercase.
+    """
+    # Trailing punctuation first, or the list-suffix pattern never anchors.
+    body = text.strip().rstrip(".!?")
+    had_list_suffix = bool(_LIST_SUFFIX.search(body))
+    body = _LIST_SUFFIX.sub("", _TASK_PREFIX.sub("", body)).strip()
+    if had_list_suffix:
+        body = _BARE_ADD.sub("", body)
+    stripped = body.strip().rstrip(".")
+    return stripped[:1].upper() + stripped[1:] if stripped else stripped

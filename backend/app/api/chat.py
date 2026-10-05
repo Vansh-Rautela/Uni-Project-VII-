@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 
 from app.api.auth import CurrentUser
-from app.api.deps import DbDep, EmbedderDep, RegistryDep, SettingsDep
+from app.api.deps import AnalyzerDep, DbDep, EmbedderDep, RegistryDep, SettingsDep
 from app.api.schemas import ChatRequest, ChatResponse, SessionResponse
 from app.core.logging import get_logger, request_id_var
 from app.db.models import Trace
@@ -55,6 +55,7 @@ async def chat(
     settings: SettingsDep,
     registry: RegistryDep,
     embedder: EmbedderDep,
+    analyzer: AnalyzerDep,
 ) -> ChatResponse:
     sessions = SessionRepository(db)
     messages = MessageRepository(db)
@@ -81,6 +82,7 @@ async def chat(
         audit=AuditRepository(db),
         user_id=user.id,
         request_id=request_id,
+        analyzer=analyzer,
     )
     state = AgentState(
         request_id=request_id,
@@ -139,5 +141,7 @@ def _config_snapshot(
         "ablation_diff": settings.ablation.diff_from_full(),
         "rag": settings.rag.model_dump(),
         "nlp_source": state.nlp_analysis.source if state.nlp_analysis else None,
+        "nlp_intent_variant": settings.ablation.nlp_intent_variant,
+        "nlp_entity_variant": settings.ablation.nlp_entity_variant,
         "seed": settings.seed,
     }

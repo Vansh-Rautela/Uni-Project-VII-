@@ -31,13 +31,19 @@ def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
 
         knowledge = state.knowledge_result
         answer: str | None = None
-        if knowledge and knowledge.evidence_sufficient and knowledge.answer_draft:
+        # Citations belong to an answer, not to a decline. Attaching them to
+        # "I could not find support" produced a response that cited sources
+        # for a claim it had just refused to make.
+        answered_from_evidence = bool(
+            knowledge and knowledge.evidence_sufficient and knowledge.answer_draft
+        )
+        if answered_from_evidence and knowledge is not None:
             answer = knowledge.answer_draft
         elif knowledge is not None:
             answer = (
                 "I could not find support for that in your uploaded documents, "
                 "so I would rather not guess. "
-                f"({knowledge.insufficiency_reason or 'no sufficiently similar passage'})"
+                f"({knowledge.insufficiency_reason or 'the model did not produce an answer'})"
             )
 
         action_lines: list[str] = []
@@ -54,7 +60,7 @@ def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
         # they asked for.
         parts = [*action_lines, answer] if action_lines else [answer]
 
-        citations = list(knowledge.citations) if knowledge and knowledge.evidence_sufficient else []
+        citations = list(knowledge.citations) if answered_from_evidence and knowledge else []
         if citations:
             parts.append(f"Sources: {_render_sources(citations)}")
 

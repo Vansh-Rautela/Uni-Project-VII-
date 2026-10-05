@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,6 +21,8 @@ from app.core.config import get_settings
 from app.core.embedder import build_embedder
 from app.core.llm.registry import LLMRegistry
 from app.core.logging import configure_logging, get_logger, request_id_var
+from app.nlp.analyzer import NLPAnalyzer
+from app.nlp.models import EntityTagger, IntentClassifier
 
 log = get_logger(__name__)
 
@@ -30,6 +33,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_logging(settings.log_level, settings.log_json)
 
     app.state.llm_registry = LLMRegistry(settings)
+
+    # The NLP models are loaded once per process. Loading two transformer
+    # artifacts per request would dominate the latency the layer exists to
+    # keep low; the wrappers load lazily on first use and degrade to the LLM
+    # path if an artifact is missing.
+    artifacts = Path(settings.nlp.artifacts_dir)
+    app.state.intent_classifier = IntentClassifier(artifacts / "intent")
+    app.state.entity_tagger = EntityTagger(artifacts / "entities")
+    try:
+        nlp_llm = app.state.llm_registry.for_agent("nlp")
+    except Exception as exc:
+        log.warning("nlp_llm_unavailable", error=str(exc))
+        nlp_llm = None
+    app.state.nlp_analyzer = NLPAnalyzer(
+        settings,
+        classifier=app.state.intent_classifier,
+        tagger=app.state.entity_tagger,
+        llm=nlp_llm,
+    )
     # A missing embedder is a degraded state, not a boot failure: the tool
     # layer, auth and task endpoints all work without it, and /health says so.
     try:
@@ -43,6 +65,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         env=settings.env,
         routes=app.state.llm_registry.configured_routes(),
         embedder=getattr(app.state.embedder, "name", None),
+        intent_model=app.state.intent_classifier.available,
+        entity_model=app.state.entity_tagger.available,
     )
     yield
     await app.state.llm_registry.aclose()

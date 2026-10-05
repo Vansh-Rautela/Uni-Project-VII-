@@ -20,6 +20,7 @@ from app.db.repositories import (
     MessageRepository,
     TaskRepository,
 )
+from app.nlp.analyzer import NLPAnalyzer
 from app.tools.executor import ToolExecutor
 
 
@@ -35,6 +36,10 @@ class GraphDeps:
     audit: AuditRepository
     user_id: uuid.UUID
     request_id: str
+    #: Built once per process and injected, because loading two transformer
+    #: artifacts per request would dominate the latency the layer exists to
+    #: keep low.
+    analyzer: NLPAnalyzer | None = None
 
     def executor(self) -> ToolExecutor:
         return ToolExecutor(

@@ -22,9 +22,6 @@ documents:
 turns:
   - user: "What does the vendor notice say about delivery?"
     llm:
-      - analysis:
-          intent: extract_information
-          standalone_query: "vendor notice delivery terms"
       - text: "Goods will be delivered within 30 days of the order date [1]."
     expect:
       agents: [knowledge]

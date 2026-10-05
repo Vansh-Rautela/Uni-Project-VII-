@@ -388,3 +388,146 @@ Confirmed from Phase 0's taxonomy decision. The ambiguity set labels 260
 utterances as ambiguous or clear *with the reason* — missing slots, an
 unresolved reference, or both — so the three signals the detector combines can
 each be measured on their own rather than only in aggregate.
+
+---
+
+## Phase 3 decisions
+
+**#40 — Hand-written training loop rather than `Trainer`.**
+Sixty lines that can be read in one sitting, and that do not move under the
+library's major-version changes — `transformers` 5.x renamed
+`evaluation_strategy`, dropped `warmup_ratio`, and renamed `Trainer`'s
+`tokenizer` to `processing_class` between the version this was written against
+and the one before it. Early stopping is on validation macro-F1 rather than
+loss, because macro-F1 is the headline metric and the classes are not balanced.
+
+**#41 — The AMP scaler and the LR scheduler must skip the same steps.**
+With mixed precision the gradient scaler silently skips a step whose gradients
+overflowed. Stepping the scheduler regardless walks the learning-rate schedule
+ahead of the optimiser by one step per skipped batch. The loop now steps the
+scheduler only when the scaler actually stepped. PyTorch warns about this and
+the warning is easy to dismiss as noise; it is not.
+
+**#42 — Entity spans are decoded from the tokenizer's own offsets.**
+BIO alignment uses `return_offsets_mapping`, not whitespace words: the model's
+subword boundaries are what it actually sees, and aligning against anything
+else mislabels the first subword of a split token. Decoding runs the same way
+in reverse, so training and evaluation speak in character spans throughout.
+
+**#43 — `TASK_REF` scoring 0.000 was a dataset flaw, not a model failure.**
+The first fine-tuning run scored exactly zero on a tag with 33 instances.
+Investigating rather than reporting it found the cause: the tag had only **two**
+held-out values, and both embedded another tag's vocabulary —
+*"the landlord follow-up"* contains `the landlord`, a `PERSON` value, and
+*"the one I added yesterday"* contains `yesterday`, a `DATE_TIME_EXPR`. The
+model split them accordingly. With two values, the test for that tag was two
+trick questions.
+
+The open-class pools were expanded (`TASK_REF` 10 → 24 values, `TASK_TITLE`
+12 → 24, `PERSON` 9 → 20, `DOCUMENT_REF` 17 → 24), so each held-out set is 5–6
+values rather than 2. Entity F1 went from 0.695 to **0.785** on the same
+architecture and hyper-parameters — the earlier number was measuring the
+dataset, not the model.
+
+**#44 — Reference resolution is scored on *antecedent recovered*, not exact match.**
+Exact match against the gold standalone query is stricter than the system
+needs: retrieval wants the right entity in the query, not the gold phrasing.
+The rule resolver scores **0.944** antecedent-recovered and **0.444** exact
+match on the same 36 dialogues, and quoting only the second would understate
+it while quoting only the first would overstate it. Both are reported.
+
+**#45 — An unresolved reference weighs the same as a missing slot.**
+They are the same gap wearing different clothes: *"remind me about it"*, with
+nothing for "it" to attach to, is missing its task exactly as much as *"set a
+reminder"* is. Weighted at 0.30 the reference signal could never reach the
+0.50 threshold alone, so *"what's in there about the notice period?"* — with
+no document in context — sailed through unasked. Equalising the weights took
+ambiguity recall from 0.750 to **0.850** with precision unchanged at 1.000.
+
+**#46 — Classifier uncertainty fires only across the write boundary, and uses margin rather than entropy.**
+Entropy alone at weight 0.15 could never reach the threshold, leaving the
+signal inert. But asking on every uncertain classification is annoying, and
+most uncertainty is cheap: being unsure between `list_tasks` and
+`analyse_tasks` costs nothing. Being unsure between `list_tasks` and
+`update_task` writes a row the user did not ask for. So uncertainty triggers
+only when the leading candidates disagree about whether state changes.
+
+Entropy cannot see the case that matters: normalised over ten classes, a 52/48
+split between two intents scores 0.30 and reads as confident. The **margin**
+reads it as 0.04. Both signals are used, because they catch different shapes.
+The resulting question names the readings — *"Did you want me to show your
+tasks, or change an existing task?"* — which is answerable in a way that
+"could you clarify?" is not.
+
+**#47 — The ambiguity detector is evaluated in two modes, and only one is honest.**
+*Policy mode* feeds it the labelled slots. It measures whether the decision
+rule is right and is close to tautological: told which slots are missing, the
+detector reports ambiguity exactly when slots are missing. *Pipeline mode*
+runs the fine-tuned tagger over the raw utterance and derives slots from what
+it actually found, which includes the tagger's misses. Pipeline mode is the
+number quoted (**P 1.000, R 0.850, F1 0.919**); policy mode is reported beside
+it so the difference is visible.
+
+**#48 — Short-term context is assembled before NLP, and that is why follow-ups work.**
+Confirmed in practice, not just in principle (DECISIONS #26). The ambiguity
+gate short-circuits the lifecycle *before* the agent and tool stages, so an
+ambiguous request writes nothing — asserted by a test that checks the trace
+contains no `agents` stage and no tool calls at all.
+
+**#49 — Differences smaller than the seed spread are not reported as results.**
+Regenerating the dataset moved the keyword baseline's macro-F1 from 0.732 to
+0.840 without a line of its code changing. The cause is test-set size: 217
+examples drawn from 38 held-out templates, so *which* templates land in the
+test split moves a rule-based baseline by more than most modelling choices do.
+
+`make nlp-variance` regenerates the dataset under several seeds and reports
+mean and range. Any claim about which model is better has to clear that
+spread; the evaluation report says so where it does not.
+
+**#50 — The similarity threshold cannot catch an unanswerable question about the right document.**
+Phase 1 calibrated the evidence-sufficiency threshold against *topically
+unrelated* probes and got a clean +0.194 separation. That was the easy case.
+Measured against questions that name the document but whose answer is not in
+it — "what does the lease say about keeping pets?" against a lease with no pet
+clause — the separation is **+0.007**, which is none:
+
+| Probe class | Best similarity |
+|---|---:|
+| Answerable | 0.686 – 0.850 |
+| On-document, unanswerable | 0.607 – **0.679** |
+| Topically unrelated | 0.383 – 0.492 |
+
+Similarity is driven by the document reference, not by whether the answer is
+present. This is exactly the class a threshold alone cannot handle, and
+exactly why the design specifies an **LLM sufficiency judgement as a second
+signal** — which is Phase 4 work. `make calibrate` now measures both cases and
+prints a warning when the hard gap collapses, so the limitation is visible in
+the measurement rather than discovered by a user. The decline scenario uses a
+probe the current control genuinely catches, and says in its own description
+which case it does not.
+
+**#51 — A decline must not cite sources.**
+The response node attached citations whenever retrieval reported sufficient
+evidence, independently of whether an answer was actually produced. When the
+drafting call returned nothing, the user got "I could not find support for
+that in your uploaded documents" followed by a list of sources — citing
+evidence for a claim it had just refused to make. Citations now follow the
+answer, not the retrieval.
+
+**#52 — The scenario harness pins the fine-tuned NLP variant.**
+Under `hybrid`, a low-confidence utterance defers to the LLM and consumes the
+turn's scripted answer, so whether a scenario passes depends on classifier
+confidence rather than on the behaviour it asserts. The harness pins
+`finetuned`; the hybrid's fallback leg is exercised by unit tests where the
+call sequence can be controlled. The run metadata records which variant
+produced the numbers.
+
+**#53 — The classifier leans on an explicit document reference.**
+"What is the rent in the lease?" classifies as `extract_information` at 0.97.
+"How much is the rent?" — the same question without the document reference —
+classifies as `chitchat_or_other` at 0.89. The cause is in the data: almost
+every document-intent template includes a `DOCUMENT_REF` slot, so the model
+learned the reference as the signal rather than the question's shape. A
+scenario was rephrased to work around it; the underlying fix is template
+coverage for document questions that do not name their document, and it is
+recorded here rather than quietly patched.

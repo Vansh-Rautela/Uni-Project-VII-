@@ -18,17 +18,19 @@ import subprocess
 import time
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.agents.contracts import Phase1Analysis
 from app.core.config import REPO_ROOT, AblationFlags, RagSettings, Settings
 from app.core.embedder import build_embedder
 from app.core.llm.fake import FakeLLM
 from app.core.llm.registry import LLMRegistry
+from app.nlp.analyzer import LLMIntent, NLPAnalyzer
+from app.nlp.models import EntityTagger, IntentClassifier
 from eval.metrics import Check, ScenarioRecord, TurnRecord, summarise
 from eval.report import write_reports
 from eval.scenario import Scenario, Turn, load_scenarios
@@ -40,12 +42,9 @@ EVAL_DSN = "postgresql+psycopg://uni@127.0.0.1:5433/uni_eval"
 #: Subsystems that do not exist yet. A scenario asserting one of these gets an
 #: `n/a`, never a pass and never a fail.
 NOT_BUILT_UNTIL = {
-    "intent": 3,
-    "entities": 3,
-    "clarification": 3,
     "routing": 6,
 }
-CURRENT_PHASE = 1
+CURRENT_PHASE = 3
 
 
 def eval_settings(ablation: AblationFlags | None = None) -> Settings:
@@ -65,7 +64,11 @@ def eval_settings(ablation: AblationFlags | None = None) -> Settings:
         embedder="sentence-transformers:BAAI/bge-small-en-v1.5",
         database_url=EVAL_DSN,
         rag=RagSettings(),
-        ablation=ablation or AblationFlags(),
+        # Pinned to the fine-tuned path. Under `hybrid`, a low-confidence
+        # utterance defers to the LLM and consumes the turn's scripted answer,
+        # which makes scenario scripting depend on classifier confidence. The
+        # hybrid's fallback leg is exercised by unit tests instead.
+        ablation=ablation or AblationFlags(nlp_intent_variant="finetuned"),
         _env_file=None,
     )
 
@@ -81,10 +84,16 @@ async def reset_database(engine: Any) -> None:
 
 
 def script_for_turn(turn: Turn) -> list[Any]:
+    """Scripted model responses for one turn.
+
+    ``analysis`` remains supported for the hybrid fallback and for scenarios
+    that pin an intent, but the NLP layer now answers from the fine-tuned
+    models, so most turns only script the answer text.
+    """
     scripted: list[Any] = []
     for item in turn.llm:
         if item.analysis is not None:
-            scripted.append(Phase1Analysis.model_validate(item.analysis))
+            scripted.append(LLMIntent.model_validate({"intent": item.analysis["intent"]}))
         if item.text is not None:
             scripted.append(item.text)
     return scripted
@@ -104,24 +113,34 @@ def check_turn(
     checks: list[Check] = []
     expect = turn.expect
 
+    nlp = next((e for e in trace["events"] if e["stage"] == "nlp"), None)
+
     if expect.intent is not None:
-        nlp = next((e for e in trace["events"] if e["stage"] == "nlp"), None)
-        if nlp is None or nlp["status"] == "stub":
+        if nlp is None or nlp["status"] != "ok":
+            checks.append(Check("intent", "n/a", "the NLP layer did not run"))
+        else:
+            got = _intent_from(nlp, trace)
             checks.append(
                 Check(
                     "intent",
-                    "n/a",
-                    f"the trained intent classifier arrives in phase {NOT_BUILT_UNTIL['intent']}",
+                    "pass" if got == expect.intent else "fail",
+                    "" if got == expect.intent else f"expected {expect.intent!r}, got {got!r}",
                 )
-            )
-        else:  # pragma: no cover - phase 3
-            got = nlp["detail"].get("intent")
-            checks.append(
-                Check("intent", "pass" if got == expect.intent else "fail", f"got {got!r}")
             )
 
     if expect.entities is not None:
-        checks.append(Check("entities", "n/a", "entity tagger arrives in phase 3"))
+        if nlp is None or nlp["status"] != "ok":
+            checks.append(Check("entities", "n/a", "the NLP layer did not run"))
+        else:
+            found = {(e["label"], e["text"].lower()) for e in nlp["detail"].get("entities", [])}
+            missing = [w for w in expect.entities if (w["label"], w["text"].lower()) not in found]
+            checks.append(
+                Check(
+                    "entities",
+                    "pass" if not missing else "fail",
+                    "" if not missing else f"not extracted: {missing}",
+                )
+            )
 
     if expect.agents is not None:
         route = next((e for e in trace["events"] if e["stage"] == "route"), None)
@@ -129,9 +148,13 @@ def check_turn(
             phase = NOT_BUILT_UNTIL["routing"]
             checks.append(Check("routing", "n/a", f"the Supervisor arrives in phase {phase}"))
         else:  # pragma: no cover - phase 6
-            got = [s["agent"] for s in route["detail"].get("steps", [])]
+            routed = [step["agent"] for step in route["detail"].get("steps", [])]
             checks.append(
-                Check("routing", "pass" if got == expect.agents else "fail", f"got {got}")
+                Check(
+                    "routing",
+                    "pass" if routed == expect.agents else "fail",
+                    f"got {routed}",
+                )
             )
 
     if expect.tools is not None:
@@ -204,14 +227,27 @@ def check_turn(
         )
 
     if expect.clarification_expected is not None:
+        asked = bool(response.get("clarification_question"))
+        ok = asked == expect.clarification_expected
         checks.append(
             Check(
                 "clarification",
-                "n/a",
-                f"ambiguity detection arrives in phase {NOT_BUILT_UNTIL['clarification']}",
+                "pass" if ok else "fail",
+                ""
+                if ok
+                else f"expected clarification={expect.clarification_expected}, got {asked}",
             )
         )
     return checks
+
+
+def _intent_from(nlp_event: dict[str, Any], trace: dict[str, Any]) -> str | None:
+    """The predicted intent, from the NLP trace event."""
+    summary = nlp_event.get("summary", "")
+    if summary.startswith("intent="):
+        return summary.split("=", 1)[1].split(" ", 1)[0]
+    config = trace.get("config_snapshot", {})
+    return config.get("intent")
 
 
 async def check_database(
@@ -298,6 +334,10 @@ async def run_scenario(
     fake = FakeLLM()
     registry = LLMRegistry(settings)
     registry.register("fake:fake-1", fake)
+    artifacts = Path(settings.nlp.artifacts_dir)
+    classifier = IntentClassifier(artifacts / "intent")
+    tagger = EntityTagger(artifacts / "entities")
+    analyzer = NLPAnalyzer(settings, classifier=classifier, tagger=tagger, llm=fake)
 
     app = create_app()
     app.dependency_overrides[get_settings] = lambda: settings
@@ -310,6 +350,9 @@ async def run_scenario(
     app.dependency_overrides[get_db] = _db
     app.state.llm_registry = registry
     app.state.embedder = embedder
+    app.state.intent_classifier = classifier
+    app.state.entity_tagger = tagger
+    app.state.nlp_analyzer = analyzer
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://eval") as client:
         registered = await client.post(
@@ -433,7 +476,7 @@ async def main_async(args: argparse.Namespace) -> int:
         "started_at": datetime.now(UTC).isoformat(),
         "git_sha": git_sha(),
         "phase": CURRENT_PHASE,
-        "mode": "scripted FakeLLM (deterministic, no credentials)",
+        "mode": ("real NLP models + real embedder; scripted FakeLLM for answer drafting"),
         "ablation": "full",
         "ablation_diff": settings.ablation.diff_from_full(),
         "embedder": embedder.name,

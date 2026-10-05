@@ -1,0 +1,24 @@
+id: out_of_scope_is_not_retrieved
+description: >
+  A question with nothing to do with the user's documents. The fine-tuned
+  classifier labels it chitchat_or_other, which maps to no agent, so the
+  system does not search the corpus at all. Phase 1 would have retrieved and
+  then declined; not retrieving is both cheaper and more honest.
+tags: [nlp, routing, out_of_scope, phase3]
+
+documents:
+  - name: lease.md
+    content: |
+      # Commercial Lease Agreement
+
+      The term of this lease begins on 1 March 2026 and continues for 24 months.
+
+turns:
+  - user: "What is the capital of France?"
+    expect:
+      intent: chitchat_or_other
+      tools: []
+      response_excludes: ["Paris"]
+
+expect_db:
+  task_count: 0

@@ -15,7 +15,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from app.api.deps import DbDep, EmbedderDep, RegistryDep, SettingsDep
+from app.api.deps import DbDep, EmbedderDep, NlpModelsDep, RegistryDep, SettingsDep
 from app.db.models import EMBEDDING_DIM
 
 router = APIRouter(tags=["health"])
@@ -80,6 +80,7 @@ async def health(
     settings: SettingsDep,
     registry: RegistryDep,
     embedder: EmbedderDep,
+    nlp_models: NlpModelsDep,
 ) -> HealthResponse:
     components: dict[str, Component] = {}
 
@@ -115,6 +116,33 @@ async def health(
         status="degraded" if unusable else "ok",
         detail=(f"no credentials for: {', '.join(unusable)}" if unusable else None),
         info={"routes": routes, "credentials": credentials},
+    )
+
+    # NLP: a missing artifact is degraded, not down -- the layer falls back
+    # to the LLM path and the trace records that it did.
+    classifier, tagger = nlp_models
+    loaded = {
+        "intent": bool(classifier and classifier.available),
+        "entities": bool(tagger and tagger.available),
+    }
+    missing = [name for name, ok in loaded.items() if not ok]
+    info: dict[str, Any] = {
+        "loaded": loaded,
+        "intent_variant": settings.ablation.nlp_intent_variant,
+        "entity_variant": settings.ablation.nlp_entity_variant,
+        "hybrid_threshold": settings.nlp.hybrid_confidence_threshold,
+    }
+    for name, model in (("intent", classifier), ("entities", tagger)):
+        manifest = model.manifest if model else None
+        if manifest:
+            info[f"{name}_test_score"] = manifest["metrics"]["test"].get("macro_f1") or manifest[
+                "metrics"
+            ]["test"].get("f1")
+            info[f"{name}_trained_at"] = manifest.get("trained_at", "")[:19]
+    components["nlp"] = Component(
+        status="degraded" if missing else "ok",
+        detail=(f"not trained: {', '.join(missing)}; run `make train-nlp`" if missing else None),
+        info=info,
     )
 
     statuses = [c.status for c in components.values()]

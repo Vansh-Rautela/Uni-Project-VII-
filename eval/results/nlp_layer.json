@@ -1,0 +1,159 @@
+{
+  "reference_resolution": {
+    "rule": {
+      "n": 36,
+      "exact_match": 0.4444,
+      "antecedent_recovered": 0.9444,
+      "no_residual_reference": 0.9444,
+      "by_kind": {
+        "definite_description": "1/1",
+        "ellipsis": "13/14",
+        "pronoun": "20/21"
+      },
+      "ms_per_dialogue": 0.01,
+      "failures": [
+        {
+          "turn": "What does it say about the deadline?",
+          "expected": "What does both documents say about the deadline?",
+          "produced": "What does it say about the deadline?",
+          "kind": "pronoun"
+        },
+        {
+          "turn": "Do the same for the renewal.",
+          "expected": "Find the termination clause in the renewal.",
+          "produced": "Do the same for the renewal.",
+          "kind": "ellipsis"
+        }
+      ]
+    }
+  },
+  "temporal": {
+    "expressions": 48,
+    "resolved": 48,
+    "resolution_rate": 1.0,
+    "us_per_expression": 2875.3,
+    "unresolved": {}
+  },
+  "ambiguity": {
+    "n": 39,
+    "mode": "pipeline",
+    "threshold": 0.5,
+    "precision": 1.0,
+    "recall": 0.85,
+    "f1": 0.9189,
+    "accuracy": 0.9231,
+    "confusion": {
+      "tp": 17,
+      "fp": 0,
+      "tn": 19,
+      "fn": 3
+    },
+    "signals_when_correct": {
+      "missing required slot(s)": 15,
+      "unresolved reference(s)": 8
+    },
+    "failures": [
+      {
+        "text": "What's in there about the penalty for late payment?",
+        "kind": "false negative",
+        "reason": "'there' has no antecedent document"
+      },
+      {
+        "text": "What's in there about the notice period?",
+        "kind": "false negative",
+        "reason": "'there' has no antecedent document"
+      },
+      {
+        "text": "What's in there about the governing law?",
+        "kind": "false negative",
+        "reason": "'there' has no antecedent document"
+      }
+    ]
+  },
+  "ambiguity_policy_mode": {
+    "n": 39,
+    "mode": "policy",
+    "threshold": 0.5,
+    "precision": 0.9091,
+    "recall": 1.0,
+    "f1": 0.9524,
+    "accuracy": 0.9487,
+    "confusion": {
+      "tp": 20,
+      "fp": 2,
+      "tn": 17,
+      "fn": 0
+    },
+    "signals_when_correct": {
+      "missing required slot(s)": 15,
+      "unresolved reference(s)": 12
+    },
+    "failures": [
+      {
+        "text": "Compare the compliance report and the vendor notice on payment terms.",
+        "kind": "false positive",
+        "reasons": [
+          "missing required slot(s): DOCUMENT_REF"
+        ]
+      },
+      {
+        "text": "Compare q3-report.pdf and the renewal agreement.",
+        "kind": "false positive",
+        "reasons": [
+          "missing required slot(s): DOCUMENT_REF"
+        ]
+      }
+    ]
+  },
+  "ambiguity_threshold_sweep_on_validation": [
+    {
+      "threshold": 0.25,
+      "precision": 0.9444,
+      "recall": 0.8947,
+      "f1": 0.9189
+    },
+    {
+      "threshold": 0.3,
+      "precision": 0.9444,
+      "recall": 0.8947,
+      "f1": 0.9189
+    },
+    {
+      "threshold": 0.4,
+      "precision": 0.9444,
+      "recall": 0.8947,
+      "f1": 0.9189
+    },
+    {
+      "threshold": 0.5,
+      "precision": 0.9444,
+      "recall": 0.8947,
+      "f1": 0.9189
+    },
+    {
+      "threshold": 0.55,
+      "precision": 0.9444,
+      "recall": 0.8947,
+      "f1": 0.9189
+    },
+    {
+      "threshold": 0.6,
+      "precision": 1.0,
+      "recall": 0.3684,
+      "f1": 0.5385
+    },
+    {
+      "threshold": 0.7,
+      "precision": 1.0,
+      "recall": 0.3684,
+      "f1": 0.5385
+    },
+    {
+      "threshold": 0.85,
+      "precision": 1.0,
+      "recall": 0.3684,
+      "f1": 0.5385
+    }
+  ],
+  "reference_now": "2026-10-05T14:30:00+05:30"
+}

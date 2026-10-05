@@ -10,17 +10,18 @@ supervisor-coordinated agents, controlled tool calling and explicit
 verification in one architecture — and then **evaluating them together** on
 multi-step scenarios rather than in isolation.
 
-> **Status: Phase 2 of 10 complete (NLP dataset and baselines).**
+> **Status: Phase 3 of 10 complete (fine-tuned NLP models, wired into the lifecycle).**
 > You can register, upload a `.txt`/`.md` document, ask a question and get a
 > grounded answer with citations, create a task from what was found, and
 > reconstruct the whole run from its trace. The evaluation harness runs six
 > scenarios with one command.
-> The NLP dataset exists: 1,425 labelled single-turn utterances, 240 multi-turn
-> dialogues for reference resolution, and 260 ambiguity examples, with rule,
-> TF-IDF and LLM few-shot baselines measured on a test split that is disjoint
-> in both templates and entity vocabulary.
-> Built as *stubs* and labelled as such: the runtime NLP layer (one LLM call
-> stands in for it) and the Supervisor (a fixed intent-to-agent map).
+> The NLP layer is real: a fine-tuned DistilBERT intent classifier and entity
+> tagger, a hybrid LLM fallback, deterministic temporal normalisation, rule and
+> LLM reference resolution, and an ambiguity detector that short-circuits the
+> lifecycle to ask rather than guess. All measured on a test split disjoint in
+> both templates and entity vocabulary, with seed variance reported.
+> Built as a *stub* and labelled as such: the Supervisor (a fixed
+> intent-to-agent map).
 > Not built: the five separate agents, verification, long-term memory,
 > PDF/DOCX ingestion, five of the seven tools, the chat UI.
 > `docs/ARCHITECTURE.md` marks every layer's real status.
@@ -86,9 +87,11 @@ Supported: `anthropic`, `groq`, `gemini`, `ollama`, and `fake` for tests.
 | `make calibrate` | Measure where the evidence-sufficiency threshold should sit |
 | `make nlp-data` | Regenerate the dataset and lock the frozen test split |
 | `make nlp-baselines` | Run the rule, TF-IDF and LLM baselines → `eval/results/` |
+| `make nlp-layer` | Evaluate references, temporal normalisation and ambiguity |
+| `make nlp-variance` | Measure how much the comparison depends on the data seed |
 | `make nlp-stats` | Print every statistic quoted in the dataset card |
 | `make nlp-check` | Fail if the frozen test split has changed |
-| `make train-nlp` | Fine-tune the intent classifier and entity tagger *(phase 3)* |
+| `make train-nlp` | Fine-tune both models and write the comparison (~80 s on a GPU) |
 | `make llm-models` | List each provider's available model ids |
 | `make db-status` / `db-start` / `db-stop` | The local cluster |
 | `make migrate` | Apply migrations |

@@ -20,6 +20,13 @@ from __future__ import annotations
 
 DOCUMENT_REF: tuple[str, ...] = (
     "the lease",
+    "the amendment",
+    "the service agreement",
+    "the insurance certificate",
+    "the handover pack",
+    "amendment-2.pdf",
+    "service-agreement.docx",
+    "the third file",
     "the contract",
     "the lease agreement",
     "the vendor notice",
@@ -38,6 +45,15 @@ DOCUMENT_REF: tuple[str, ...] = (
     "both documents",
 )
 
+#: References to tasks that already exist.
+#:
+#: Deliberately expanded after the first fine-tuning run scored 0.000 on this
+#: tag: with only two held-out values, and both of them containing another
+#: tag's vocabulary ("the landlord" is a PERSON, "yesterday" is a
+#: DATE_TIME_EXPR), the test for TASK_REF was two trick questions rather than
+#: a measurement. The pool is now large enough that the held-out set is a
+#: sample rather than a coin toss, and most entries do not embed another tag's
+#: words -- a few still do, on purpose, because real task names do.
 TASK_REF: tuple[str, ...] = (
     "the lease review task",
     "the compliance task",
@@ -49,6 +65,20 @@ TASK_REF: tuple[str, ...] = (
     "that task",
     "the one I added yesterday",
     "my first task",
+    "the insurance task",
+    "the deposit task",
+    "the inspection booking",
+    "the quarterly return task",
+    "the signing task",
+    "the handover checklist",
+    "the audit prep task",
+    "the budget review",
+    "the vendor chase",
+    "the filing deadline task",
+    "my oldest task",
+    "the one about the NDA",
+    "the escalation item",
+    "the onboarding task",
 )
 
 TASK_TITLE: tuple[str, ...] = (
@@ -64,6 +94,18 @@ TASK_TITLE: tuple[str, ...] = (
     "read the new policy document",
     "prepare the board summary",
     "pay the deposit",
+    "countersign the amendment",
+    "update the asset register",
+    "schedule the handover walkthrough",
+    "reconcile the utility charges",
+    "collect the keys",
+    "draft the renewal notice",
+    "verify the insurance certificate",
+    "archive the old agreements",
+    "confirm the service window",
+    "submit the compliance declaration",
+    "arrange the fire safety check",
+    "close out the snagging list",
 )
 
 #: Temporal expressions that already carry their own preposition. Use these
@@ -143,6 +185,17 @@ PERSON: tuple[str, ...] = (
     "the compliance officer",
     "Dr Menon",
     "our solicitor",
+    "Kavya",
+    "Mr Iyer",
+    "Nikhil",
+    "the facilities manager",
+    "Ms Fernandes",
+    "Arjun",
+    "the building surveyor",
+    "Dr Kulkarni",
+    "our accountant",
+    "Sneha",
+    "the managing agent",
 )
 
 REFERENCE_PRONOUN: tuple[str, ...] = (

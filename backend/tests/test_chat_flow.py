@@ -10,9 +10,9 @@ from __future__ import annotations
 import pytest
 from httpx import AsyncClient
 
-from app.agents.contracts import Phase1Analysis
 from app.core.llm.fake import FakeLLM
 from app.graph.build import STAGES
+from app.nlp.analyzer import LLMIntent
 
 pytestmark = pytest.mark.needs_db
 
@@ -79,10 +79,7 @@ async def test_answers_a_document_question_with_citations(
 ) -> None:
     await _upload(app_client, auth, "lease.md", LEASE)
     fake_llm.script(
-        Phase1Analysis(
-            intent="extract_information",
-            standalone_query="When is the compliance report due in the lease?",
-        ),
+        LLMIntent(intent="extract_information"),
         "The compliance report is due on the 14th of each quarter [1].",
     )
 
@@ -103,11 +100,7 @@ async def test_creates_a_task_and_links_it_to_its_evidence(
 ) -> None:
     await _upload(app_client, auth, "lease.md", LEASE)
     fake_llm.script(
-        Phase1Analysis(
-            intent="create_task",
-            standalone_query="Create a task to deliver the compliance report",
-            task_title="Deliver the compliance report",
-        ),
+        LLMIntent(intent="create_task"),
         "The compliance report is due on the 14th [1].",
     )
 
@@ -131,12 +124,7 @@ async def test_declines_when_there_is_no_evidence(
     app_client: AsyncClient, auth: dict[str, str], fake_llm: FakeLLM
 ) -> None:
     """Section 7's hallucination control: no documents, no answer."""
-    fake_llm.script(
-        Phase1Analysis(
-            intent="ask_document_question",
-            standalone_query="What is the capital of France?",
-        )
-    )
+    fake_llm.script(LLMIntent(intent="ask_document_question"))
     response = await app_client.post(
         "/chat", headers=auth, json={"message": "What is the capital of France?"}
     )
@@ -159,9 +147,7 @@ async def test_threshold_declines_even_when_documents_exist(
     """
     await _upload(app_client, auth, "lease.md", LEASE)
     settings.rag.sufficiency_min_similarity = 0.999
-    fake_llm.script(
-        Phase1Analysis(intent="extract_information", standalone_query="compliance report deadline")
-    )
+    fake_llm.script(LLMIntent(intent="extract_information"))
     body = (
         await app_client.post(
             "/chat", headers=auth, json={"message": "When is the compliance report due?"}
@@ -181,7 +167,7 @@ async def test_threshold_ablation_answers_anyway(
     settings.rag.sufficiency_min_similarity = 0.999
     settings.ablation.retrieval_threshold = False
     fake_llm.script(
-        Phase1Analysis(intent="extract_information", standalone_query="compliance report"),
+        LLMIntent(intent="extract_information"),
         "Due on the 14th [1].",
     )
     body = (
@@ -198,11 +184,7 @@ async def test_trace_reconstructs_the_whole_run(
 ) -> None:
     await _upload(app_client, auth, "lease.md", LEASE)
     fake_llm.script(
-        Phase1Analysis(
-            intent="create_task",
-            standalone_query="compliance report deadline",
-            task_title="Deliver the compliance report",
-        ),
+        LLMIntent(intent="create_task"),
         "Due on the 14th [1].",
     )
     chat = (
@@ -232,39 +214,87 @@ async def test_trace_reconstructs_the_whole_run(
     create = next(t for t in body["tool_calls"] if t["tool"] == "create_task")
     assert create["validation_ok"] is True
     assert create["agent"] == "task"
-    assert create["result"]["title"] == "Deliver the compliance report"
+    # The tagger found no TASK_TITLE span here, so the title falls back to
+    # the resolved query with its task-creation framing stripped.
+    assert create["result"]["title"] == "The compliance report"
 
     # The configuration that produced this response is recorded with it.
     assert body["config_snapshot"]["routes"]["knowledge"] == "fake:fake-1"
-    assert body["config_snapshot"]["ablation_diff"] == {}
-    assert body["config_snapshot"]["nlp_source"] == "stub"
+    # The snapshot records exactly what was non-default about this run: tests
+    # drive intent from FakeLLM so they need no trained artifact.
+    assert body["config_snapshot"]["ablation_diff"] == {"nlp_intent_variant": "llm"}
+    assert body["config_snapshot"]["nlp_source"] == "llm"
     assert body["total_latency_ms"] >= 0
 
 
-async def test_follow_up_turn_sees_the_previous_one(
+async def test_follow_up_turn_resolves_a_pronoun_from_the_previous_turn(
     app_client: AsyncClient, auth: dict[str, str], fake_llm: FakeLLM
 ) -> None:
-    """Short-term memory is real from phase 1; it is what makes a follow-up work."""
+    """The point of assembling context before NLP: "it" must find an
+    antecedent in the previous turn and reach retrieval as a standalone query."""
     await _upload(app_client, auth, "lease.md", LEASE)
     fake_llm.script(
-        Phase1Analysis(intent="ask_document_question", standalone_query="rent amount"),
+        LLMIntent(intent="ask_document_question"),
         "Rent is 45,000 monthly [1].",
-        Phase1Analysis(intent="ask_document_question", standalone_query="when is rent payable"),
+        LLMIntent(intent="ask_document_question"),
         "On the first day of each month [1].",
     )
     first = (
         await app_client.post("/chat", headers=auth, json={"message": "How much is the rent?"})
     ).json()
-    await app_client.post(
-        "/chat",
-        headers=auth,
-        json={"message": "And when is it payable?", "session_id": first["session_id"]},
-    )
+    second = (
+        await app_client.post(
+            "/chat",
+            headers=auth,
+            json={"message": "And when is it payable?", "session_id": first["session_id"]},
+        )
+    ).json()
 
-    # The second turn's analysis call must have seen turn one -- which only
-    # works because short-term context is assembled *before* NLP runs.
-    second_turn_analysis = fake_llm.calls[2]
-    history = "\n".join(m.content for m in second_turn_analysis.messages)
-    assert "How much is the rent?" in history
-    assert "Rent is 45,000 monthly" in history
-    assert "And when is it payable?" in history
+    # The resolved query reaches the trace, and it no longer contains a bare
+    # pronoun: reference resolution found "the rent" in turn one.
+    trace = (await app_client.get(f"/traces/{second['request_id']}", headers=auth)).json()
+    nlp = next(e for e in trace["events"] if e["stage"] == "nlp")
+    resolved = nlp["detail"]["standalone_query"]
+    assert resolved != "And when is it payable?", "the pronoun was not resolved"
+    assert "rent" in resolved.lower()
+    assert nlp["detail"]["references_resolved"]
+
+
+async def test_ambiguity_gate_asks_instead_of_acting(
+    app_client: AsyncClient, auth: dict[str, str], fake_llm: FakeLLM, settings
+) -> None:
+    """The short-circuit: when a request is too ambiguous, no agent runs, no
+    tool is proposed, and nothing is written."""
+    settings.nlp.ambiguity_threshold = 0.5
+    fake_llm.script(LLMIntent(intent="create_task"))
+
+    body = (await app_client.post("/chat", headers=auth, json={"message": "Add a task."})).json()
+
+    assert body["clarification_question"], "an ambiguous request must produce a question"
+    assert body["response"] == body["clarification_question"]
+    assert (await app_client.get("/tasks", headers=auth)).json() == []
+
+    trace = (await app_client.get(f"/traces/{body['request_id']}", headers=auth)).json()
+    stages = [e["stage"] for e in trace["events"]]
+    assert "clarify" in stages
+    # Short-circuited: the agent and tool stages never ran.
+    assert "agents" not in stages
+    assert trace["tool_calls"] == []
+
+
+async def test_a_complete_request_does_not_trigger_the_gate(
+    app_client: AsyncClient, auth: dict[str, str], fake_llm: FakeLLM, settings
+) -> None:
+    settings.nlp.ambiguity_threshold = 0.5
+    await _upload(app_client, auth, "lease.md", LEASE)
+    fake_llm.script(
+        LLMIntent(intent="ask_document_question"),
+        "The compliance report is due on the 14th [1].",
+    )
+    body = (
+        await app_client.post(
+            "/chat", headers=auth, json={"message": "When is the compliance report due?"}
+        )
+    ).json()
+    assert body["clarification_question"] is None
+    assert "14th" in body["response"]

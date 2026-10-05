@@ -26,16 +26,13 @@ documents:
 turns:
   - user: "When is the compliance report due?"
     llm:
-      - analysis:
-          intent: extract_information
-          standalone_query: "When is the compliance report due in the lease?"
       - text: "The compliance report is due on the 14th of each quarter [1]."
     expect:
       intent: extract_information
       agents: [knowledge]
       tools:
         - name: search_documents
-          args: {query: "When is the compliance report due in the lease?"}
+          args: {query: "When is the compliance report due?"}
       grounding: answer
       response_contains: ["14th"]
 

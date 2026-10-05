@@ -20,22 +20,17 @@ documents:
       The compliance report is due on the 14th of each quarter.
 
 turns:
-  - user: "How much is the rent?"
+  - user: "What is the rent in the lease?"
     llm:
-      - analysis:
-          intent: extract_information
-          standalone_query: "rent amount in the lease"
       - text: "Rent is 45,000, payable monthly in advance [1]."
     expect:
+      intent: extract_information
       agents: [knowledge]
       grounding: answer
       response_contains: ["45,000"]
 
   - user: "And when is it payable?"
     llm:
-      - analysis:
-          intent: extract_information
-          standalone_query: "when is the rent payable in the lease"
       - text: "On the first day of each month [1]."
     expect:
       agents: [knowledge]

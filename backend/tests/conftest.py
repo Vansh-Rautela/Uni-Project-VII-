@@ -16,7 +16,14 @@ import sqlalchemy as sa
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
-from app.core.config import REPO_ROOT, RagSettings, Settings, reset_settings_cache
+from app.core.config import (
+    REPO_ROOT,
+    AblationFlags,
+    NlpSettings,
+    RagSettings,
+    Settings,
+    reset_settings_cache,
+)
 from app.core.embedder import HashingEmbedder
 from app.core.llm.fake import FakeLLM
 from app.core.llm.registry import LLMRegistry
@@ -40,6 +47,14 @@ def settings() -> Iterator[Settings]:
         # test the fake embedder's weakness rather than the system. The
         # threshold mechanism itself is tested explicitly in test_chat_flow.
         rag=RagSettings(sufficiency_min_similarity=0.12),
+        # Intent comes from FakeLLM so tests are deterministic and need no
+        # trained artifact; the fine-tuned path has its own `needs_ml` tests.
+        ablation=AblationFlags(nlp_intent_variant="llm"),
+        # The ambiguity gate is exercised by its own tests. Raising the bar
+        # here keeps the end-to-end flow tests measuring the flow rather than
+        # the gate, which would otherwise short-circuit every turn whose
+        # entities the (absent in CI) tagger did not extract.
+        nlp=NlpSettings(ambiguity_threshold=0.99),
         _env_file=None,  # type: ignore[call-arg]
     )
     reset_settings_cache()
@@ -119,12 +134,16 @@ async def app_client(
     requests talking to uni_dev. Harmless for a read-only health check,
     silently destructive once tests write.
     """
+    from pathlib import Path
+
     from httpx import ASGITransport, AsyncClient
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
     from app.core.config import get_settings
     from app.db.session import get_db
     from app.main import create_app
+    from app.nlp.analyzer import NLPAnalyzer
+    from app.nlp.models import EntityTagger, IntentClassifier
 
     app = create_app()
     app.dependency_overrides[get_settings] = lambda: settings
@@ -137,6 +156,18 @@ async def app_client(
     app.dependency_overrides[get_db] = _test_db
     app.state.llm_registry = registry
     app.state.embedder = embedder
+    # The real analyzer, wired to the fake model. The transformer wrappers
+    # degrade to the LLM path when no artifact is present, which is exactly
+    # what CI exercises.
+    artifacts = Path(settings.nlp.artifacts_dir)
+    app.state.intent_classifier = IntentClassifier(artifacts / "intent")
+    app.state.entity_tagger = EntityTagger(artifacts / "entities")
+    app.state.nlp_analyzer = NLPAnalyzer(
+        settings,
+        classifier=app.state.intent_classifier,
+        tagger=app.state.entity_tagger,
+        llm=registry.get("fake:fake-1"),
+    )
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client

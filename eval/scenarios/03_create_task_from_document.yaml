@@ -18,10 +18,6 @@ documents:
 turns:
   - user: "Add a task to deliver the compliance report."
     llm:
-      - analysis:
-          intent: create_task
-          standalone_query: "compliance report deadline"
-          task_title: "Deliver the compliance report"
       - text: "The compliance report is due on the 14th of each quarter [1]."
     expect:
       intent: create_task

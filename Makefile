@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PYTHONPATH := backend:.
 
 .PHONY: help setup up down api worker frontend db-setup db-start db-stop db-status db-reset \
-        migrate migration test test-all lint format typecheck check eval calibrate nlp-data nlp-stats nlp-check nlp-baselines train-nlp llm-models clean
+        migrate migration test test-all lint format typecheck check eval calibrate nlp-data nlp-stats nlp-check nlp-baselines nlp-layer nlp-variance train-nlp llm-models clean
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -78,7 +78,11 @@ nlp-check: ## Fail if the frozen test split has changed
 	uv run python -m nlp.data.stats --check
 nlp-baselines: ## Run the rule, TF-IDF and LLM baselines and write results
 	uv run python -m nlp.baselines.run_all
-train-nlp: ## Train the intent classifier and entity tagger
+nlp-variance: ## Measure how much the comparison depends on the data seed
+	uv run python -m nlp.variance
+nlp-layer: ## Evaluate references, temporal normalisation and ambiguity
+	uv run python -m nlp.evaluate_layer
+train-nlp: ## Train the intent classifier and entity tagger, write the comparison
 	uv run python -m nlp.train.run_all
 llm-models: ## List the models each configured provider actually offers
 	uv run python -m scripts.list_models
