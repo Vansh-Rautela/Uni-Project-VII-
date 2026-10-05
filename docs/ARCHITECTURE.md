@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status: Phase 1 of 10.** This document describes the intended architecture
+> **Status: Phase 2 of 10.** This document describes the intended architecture
 > and marks, per layer, what is actually implemented. Anything marked
 > *planned* does not exist yet. Nothing here claims a capability the code does
 > not have.
@@ -57,7 +57,8 @@ LLM calls. Crossing that line always goes through a typed contract.
 | Graph wiring and the ten stages | `app/graph/` | **built** |
 | Evaluation harness | `eval/` | **built** |
 | Agent contracts | `app/agents/contracts.py` | **built** |
-| NLP understanding | `app/nlp/` | stub — phase 3 |
+| NLP dataset, baselines and metrics | `nlp/` | **built** |
+| NLP understanding (runtime) | `app/nlp/` | stub — phase 3 |
 | Conversational memory (long-term) | `app/memory/` | phase 5 |
 | PDF/DOCX ingestion, rerank, hybrid search | `app/rag/` | phase 4 |
 | The five separate agents | `app/agents/` | phase 6 |
@@ -139,3 +140,40 @@ accumulate across phases instead of being rewritten (DECISIONS #18).
 
 Rates are always printed with their denominators. "100% (4/4)" and "100%
 (400/400)" are different claims and the report must not let them read alike.
+
+
+## The NLP layer
+
+`nlp/` holds the dataset, the baselines and the metrics; `backend/app/nlp/`
+will hold the inference wrappers the request lifecycle calls (Phase 3). The
+separation is deliberate: research artefacts and their training scripts do not
+belong on the API's import path.
+
+### Labels
+
+Ten intents, each mapping 1:1 onto an agent and a tool, so intent accuracy
+directly predicts routing accuracy. Eight BIO entity tags. `nlp/schema.py` is
+the single definition; `backend/app/agents/contracts.py` imports the same
+vocabulary, so a label that exists in the dataset but not in the system is a
+type error rather than a silent mismatch.
+
+### The split that makes the comparison meaningful
+
+Train and validation share 104 templates and one entity vocabulary. **Test
+uses 38 disjoint templates and a disjoint open-class vocabulary** — no
+phrasing and no document name, task title or person name is shared with
+training.
+
+This was not the first design. With splits over examples rather than
+templates, TF-IDF reached 0.968 intent accuracy and a gazetteer reached 0.972
+entity F1: both tasks looked solved, and the fine-tuned models Phase 3 exists
+to evaluate would have had nothing to improve on. The gap between validation
+and test is now the measurement (DECISIONS #34).
+
+### Scoring
+
+Entity scoring is span-level exact match on **characters**, not BIO tags, so
+two systems with different tokenizers are not scored differently for that
+reason alone. The scorer separates the two near-miss modes — right characters
+with the wrong label, versus right label with the wrong boundary — because a
+single F1 cannot distinguish them and the error analysis needs to.

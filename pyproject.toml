@@ -84,7 +84,7 @@ plugins = ["pydantic.mypy"]
 warn_unused_ignores = true
 disallow_untyped_defs = true
 ignore_missing_imports = true
-files = ["backend/app", "worker", "eval"]
+files = ["backend/app", "worker", "eval", "nlp"]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]

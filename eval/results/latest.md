@@ -1,9 +1,9 @@
 # Evaluation report
 
-**Run** `20261005T103017Z-a08619`  
+**Run** `20261005T113934Z-922ebc`  
 **Phase** 1  
 **Mode** scripted FakeLLM (deterministic, no credentials)  
-**Commit** `982a5ac131658ed6a67f2a0fc6b4c96948d3be6b`  
+**Commit** `ec40394946d6765d20638bbb0cce3a19b8e951ee`  
 **Embedder** `sentence-transformers:BAAI/bge-small-en-v1.5`  
 **Ablation** full
 
@@ -13,7 +13,7 @@ Every number below comes from this run. Nothing is estimated.
 
 - Scenarios: **6/6 passed**
 - Turns: 7
-- Latency: p50 41.5 ms, p95 80.3 ms
+- Latency: p50 65.3 ms, p95 132.0 ms
 - Tokens: 11 in, 11 out
 
 > Latency and token counts are from `FakeLLM`, so they measure the system's own overhead, not model inference. Live-model numbers are a separate run.

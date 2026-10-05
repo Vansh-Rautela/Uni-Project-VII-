@@ -31,8 +31,10 @@ node_modules/
 frontend/dist/
 frontend/.vite/
 
-# --- eval outputs: committed deliberately (Section 16: reproducible numbers) ---
-# eval/results/ is tracked.
+# --- eval outputs ---
+# latest.{json,md} and nlp_baselines.{json,md} are tracked, because the
+# documentation quotes them. Per-run timestamped copies are local history.
+eval/results/*T*Z-*.json
 
 .DS_Store
 

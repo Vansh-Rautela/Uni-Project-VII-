@@ -1,0 +1,1105 @@
+{
+  "metadata": {
+    "train_size": 991,
+    "val_size": 217,
+    "test_size": 217,
+    "reported_on": "test (held-out open-class entity vocabulary)",
+    "seed": 20251005
+  },
+  "intent": {
+    "rule": {
+      "accuracy": 0.7005,
+      "macro_f1": 0.7324,
+      "weighted_f1": 0.7374,
+      "n": 217,
+      "per_class": [
+        {
+          "label": "ask_document_question",
+          "precision": 0.9167,
+          "recall": 0.5,
+          "f1": 0.6471,
+          "support": 22
+        },
+        {
+          "label": "extract_information",
+          "precision": 0.8667,
+          "recall": 0.5909,
+          "f1": 0.7027,
+          "support": 22
+        },
+        {
+          "label": "summarise",
+          "precision": 0.95,
+          "recall": 0.8636,
+          "f1": 0.9048,
+          "support": 22
+        },
+        {
+          "label": "compare_documents",
+          "precision": 1.0,
+          "recall": 0.9091,
+          "f1": 0.9524,
+          "support": 22
+        },
+        {
+          "label": "create_task",
+          "precision": 1.0,
+          "recall": 0.2727,
+          "f1": 0.4286,
+          "support": 22
+        },
+        {
+          "label": "update_task",
+          "precision": 0.7222,
+          "recall": 0.5909,
+          "f1": 0.65,
+          "support": 22
+        },
+        {
+          "label": "list_tasks",
+          "precision": 1.0,
+          "recall": 0.7273,
+          "f1": 0.8421,
+          "support": 22
+        },
+        {
+          "label": "set_reminder",
+          "precision": 1.0,
+          "recall": 0.8636,
+          "f1": 0.9268,
+          "support": 22
+        },
+        {
+          "label": "analyse_tasks",
+          "precision": 1.0,
+          "recall": 0.8182,
+          "f1": 0.9,
+          "support": 22
+        },
+        {
+          "label": "chitchat_or_other",
+          "precision": 0.2329,
+          "recall": 0.8947,
+          "f1": 0.3696,
+          "support": 19
+        }
+      ],
+      "confusion": {
+        "ask_document_question": {
+          "ask_document_question": 11,
+          "extract_information": 1,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 10
+        },
+        "extract_information": {
+          "ask_document_question": 0,
+          "extract_information": 13,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 9
+        },
+        "summarise": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 19,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 3
+        },
+        "compare_documents": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 20,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 2
+        },
+        "create_task": {
+          "ask_document_question": 0,
+          "extract_information": 1,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 6,
+          "update_task": 5,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 10
+        },
+        "update_task": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 13,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 9
+        },
+        "list_tasks": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 16,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 6
+        },
+        "set_reminder": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 19,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 3
+        },
+        "analyse_tasks": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 18,
+          "chitchat_or_other": 4
+        },
+        "chitchat_or_other": {
+          "ask_document_question": 1,
+          "extract_information": 0,
+          "summarise": 1,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 17
+        }
+      },
+      "latency_ms_total": 2.4,
+      "val_accuracy": 0.7051
+    },
+    "tfidf": {
+      "accuracy": 0.7189,
+      "macro_f1": 0.718,
+      "weighted_f1": 0.7178,
+      "n": 217,
+      "per_class": [
+        {
+          "label": "ask_document_question",
+          "precision": 0.4444,
+          "recall": 0.7273,
+          "f1": 0.5517,
+          "support": 22
+        },
+        {
+          "label": "extract_information",
+          "precision": 0.7097,
+          "recall": 1.0,
+          "f1": 0.8302,
+          "support": 22
+        },
+        {
+          "label": "summarise",
+          "precision": 0.6667,
+          "recall": 0.4545,
+          "f1": 0.5405,
+          "support": 22
+        },
+        {
+          "label": "compare_documents",
+          "precision": 1.0,
+          "recall": 0.6364,
+          "f1": 0.7778,
+          "support": 22
+        },
+        {
+          "label": "create_task",
+          "precision": 0.9091,
+          "recall": 0.4545,
+          "f1": 0.6061,
+          "support": 22
+        },
+        {
+          "label": "update_task",
+          "precision": 0.7,
+          "recall": 0.6364,
+          "f1": 0.6667,
+          "support": 22
+        },
+        {
+          "label": "list_tasks",
+          "precision": 0.6429,
+          "recall": 0.8182,
+          "f1": 0.72,
+          "support": 22
+        },
+        {
+          "label": "set_reminder",
+          "precision": 0.875,
+          "recall": 0.9545,
+          "f1": 0.913,
+          "support": 22
+        },
+        {
+          "label": "analyse_tasks",
+          "precision": 1.0,
+          "recall": 0.7273,
+          "f1": 0.8421,
+          "support": 22
+        },
+        {
+          "label": "chitchat_or_other",
+          "precision": 0.6818,
+          "recall": 0.7895,
+          "f1": 0.7317,
+          "support": 19
+        }
+      ],
+      "confusion": {
+        "ask_document_question": {
+          "ask_document_question": 16,
+          "extract_information": 6,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 0
+        },
+        "extract_information": {
+          "ask_document_question": 0,
+          "extract_information": 22,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 0
+        },
+        "summarise": {
+          "ask_document_question": 12,
+          "extract_information": 0,
+          "summarise": 10,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 0
+        },
+        "compare_documents": {
+          "ask_document_question": 8,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 14,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 0
+        },
+        "create_task": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 10,
+          "update_task": 6,
+          "list_tasks": 3,
+          "set_reminder": 1,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 2
+        },
+        "update_task": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 1,
+          "update_task": 14,
+          "list_tasks": 5,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 2
+        },
+        "list_tasks": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 18,
+          "set_reminder": 1,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 3
+        },
+        "set_reminder": {
+          "ask_document_question": 0,
+          "extract_information": 1,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 21,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 0
+        },
+        "analyse_tasks": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 4,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 2,
+          "set_reminder": 0,
+          "analyse_tasks": 16,
+          "chitchat_or_other": 0
+        },
+        "chitchat_or_other": {
+          "ask_document_question": 0,
+          "extract_information": 2,
+          "summarise": 1,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 1,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 15
+        }
+      },
+      "latency_ms_total": 21.5,
+      "train_ms": 13160.7,
+      "chosen_C": 0.5,
+      "val_accuracy": 0.9908,
+      "sweep": [
+        {
+          "C": 0.5,
+          "val_accuracy": 0.9908
+        },
+        {
+          "C": 1.0,
+          "val_accuracy": 0.9908
+        },
+        {
+          "C": 2.0,
+          "val_accuracy": 0.9908
+        },
+        {
+          "C": 4.0,
+          "val_accuracy": 0.9908
+        },
+        {
+          "C": 8.0,
+          "val_accuracy": 0.9908
+        },
+        {
+          "C": 16.0,
+          "val_accuracy": 0.9908
+        }
+      ],
+      "train_size": 991
+    },
+    "llm_fewshot": {
+      "accuracy": 0.9032,
+      "macro_f1": 0.9038,
+      "weighted_f1": 0.9043,
+      "n": 217,
+      "per_class": [
+        {
+          "label": "ask_document_question",
+          "precision": 0.6286,
+          "recall": 1.0,
+          "f1": 0.7719,
+          "support": 22
+        },
+        {
+          "label": "extract_information",
+          "precision": 0.9524,
+          "recall": 0.9091,
+          "f1": 0.9302,
+          "support": 22
+        },
+        {
+          "label": "summarise",
+          "precision": 0.9333,
+          "recall": 0.6364,
+          "f1": 0.7568,
+          "support": 22
+        },
+        {
+          "label": "compare_documents",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 22
+        },
+        {
+          "label": "create_task",
+          "precision": 0.9545,
+          "recall": 0.9545,
+          "f1": 0.9545,
+          "support": 22
+        },
+        {
+          "label": "update_task",
+          "precision": 1.0,
+          "recall": 0.9091,
+          "f1": 0.9524,
+          "support": 22
+        },
+        {
+          "label": "list_tasks",
+          "precision": 0.8947,
+          "recall": 0.7727,
+          "f1": 0.8293,
+          "support": 22
+        },
+        {
+          "label": "set_reminder",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 22
+        },
+        {
+          "label": "analyse_tasks",
+          "precision": 0.9565,
+          "recall": 1.0,
+          "f1": 0.9778,
+          "support": 22
+        },
+        {
+          "label": "chitchat_or_other",
+          "precision": 0.8889,
+          "recall": 0.8421,
+          "f1": 0.8649,
+          "support": 19
+        }
+      ],
+      "confusion": {
+        "ask_document_question": {
+          "ask_document_question": 22,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 0
+        },
+        "extract_information": {
+          "ask_document_question": 2,
+          "extract_information": 20,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 0
+        },
+        "summarise": {
+          "ask_document_question": 7,
+          "extract_information": 1,
+          "summarise": 14,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 0
+        },
+        "compare_documents": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 22,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 0
+        },
+        "create_task": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 21,
+          "update_task": 0,
+          "list_tasks": 1,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 0
+        },
+        "update_task": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 20,
+          "list_tasks": 1,
+          "set_reminder": 0,
+          "analyse_tasks": 1,
+          "chitchat_or_other": 0
+        },
+        "list_tasks": {
+          "ask_document_question": 3,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 17,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 2
+        },
+        "set_reminder": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 22,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 0
+        },
+        "analyse_tasks": {
+          "ask_document_question": 0,
+          "extract_information": 0,
+          "summarise": 0,
+          "compare_documents": 0,
+          "create_task": 0,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 22,
+          "chitchat_or_other": 0
+        },
+        "chitchat_or_other": {
+          "ask_document_question": 1,
+          "extract_information": 0,
+          "summarise": 1,
+          "compare_documents": 0,
+          "create_task": 1,
+          "update_task": 0,
+          "list_tasks": 0,
+          "set_reminder": 0,
+          "analyse_tasks": 0,
+          "chitchat_or_other": 16
+        }
+      },
+      "latency_ms_total": 303749.3,
+      "latency_ms_per_example": 1399.8,
+      "model": "ollama:qwen2.5:7b-instruct",
+      "enforcement": "native_json",
+      "failures": 0,
+      "repairs": 0,
+      "input_tokens": 124121,
+      "output_tokens": 2370
+    }
+  },
+  "entities": {
+    "rule": {
+      "precision": 0.71,
+      "recall": 0.5018,
+      "f1": 0.588,
+      "gold_total": 283,
+      "predicted_total": 200,
+      "matched": 142,
+      "boundary_errors": 0,
+      "label_confusions": {},
+      "per_label": [
+        {
+          "label": "DOCUMENT_REF",
+          "precision": 1.0,
+          "recall": 0.2647,
+          "f1": 0.4186,
+          "support": 102
+        },
+        {
+          "label": "TASK_REF",
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 33
+        },
+        {
+          "label": "TASK_TITLE",
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 22
+        },
+        {
+          "label": "DATE_TIME_EXPR",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 44
+        },
+        {
+          "label": "PRIORITY",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 26
+        },
+        {
+          "label": "STATUS",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 20
+        },
+        {
+          "label": "PERSON",
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 11
+        },
+        {
+          "label": "REFERENCE_PRONOUN",
+          "precision": 0.641,
+          "recall": 1.0,
+          "f1": 0.7813,
+          "support": 25
+        }
+      ],
+      "val_f1": 0.9755,
+      "note": "gazetteer built from the TRAINING vocabulary only; the val score is on seen values and the test score on held-out ones"
+    },
+    "llm_fewshot": {
+      "precision": 0.7822,
+      "recall": 0.5583,
+      "f1": 0.6515,
+      "gold_total": 283,
+      "predicted_total": 202,
+      "matched": 158,
+      "boundary_errors": 5,
+      "label_confusions": {
+        "TASK_REF->REFERENCE_PRONOUN": 18,
+        "REFERENCE_PRONOUN->DOCUMENT_REF": 5,
+        "REFERENCE_PRONOUN->TASK_REF": 2,
+        "TASK_TITLE->TASK_REF": 2,
+        "TASK_TITLE->DOCUMENT_REF": 1,
+        "DOCUMENT_REF->REFERENCE_PRONOUN": 1,
+        "PERSON->TASK_REF": 1
+      },
+      "per_label": [
+        {
+          "label": "DOCUMENT_REF",
+          "precision": 0.8676,
+          "recall": 0.5784,
+          "f1": 0.6941,
+          "support": 102
+        },
+        {
+          "label": "TASK_REF",
+          "precision": 0.5455,
+          "recall": 0.1818,
+          "f1": 0.2727,
+          "support": 33
+        },
+        {
+          "label": "TASK_TITLE",
+          "precision": 0.875,
+          "recall": 0.6364,
+          "f1": 0.7368,
+          "support": 22
+        },
+        {
+          "label": "DATE_TIME_EXPR",
+          "precision": 0.9722,
+          "recall": 0.7955,
+          "f1": 0.875,
+          "support": 44
+        },
+        {
+          "label": "PRIORITY",
+          "precision": 1.0,
+          "recall": 0.7308,
+          "f1": 0.8444,
+          "support": 26
+        },
+        {
+          "label": "STATUS",
+          "precision": 0.8333,
+          "recall": 0.75,
+          "f1": 0.7895,
+          "support": 20
+        },
+        {
+          "label": "PERSON",
+          "precision": 0.1667,
+          "recall": 0.0909,
+          "f1": 0.1176,
+          "support": 11
+        },
+        {
+          "label": "REFERENCE_PRONOUN",
+          "precision": 0.3214,
+          "recall": 0.36,
+          "f1": 0.3396,
+          "support": 25
+        }
+      ],
+      "latency_ms_total": 540653.0,
+      "model": "ollama:qwen2.5:7b-instruct",
+      "failures": 0,
+      "repairs": 0,
+      "dropped": 10,
+      "input_tokens": 158624,
+      "output_tokens": 4833
+    }
+  },
+  "errors": {
+    "rule": [
+      {
+        "text": "hey, can you add read the new policy document as a medium priority item for three days from now",
+        "gold": "create_task",
+        "predicted": "chitchat_or_other",
+        "style": "neutral",
+        "noisy": "yes"
+      },
+      {
+        "text": "ove the same to this Friday.",
+        "gold": "update_task",
+        "predicted": "chitchat_or_other",
+        "style": "neutral",
+        "noisy": "yes"
+      },
+      {
+        "text": "Can you mark the landlord follow-up overdue?",
+        "gold": "update_task",
+        "predicted": "chitchat_or_other",
+        "style": "neutral",
+        "noisy": "no"
+      },
+      {
+        "text": "Can you add renew the insurance policy as a high priority item for 9am?",
+        "gold": "create_task",
+        "predicted": "chitchat_or_other",
+        "style": "neutral",
+        "noisy": "no"
+      },
+      {
+        "text": "Please create a task to read the new policy document and mark it medium priority.",
+        "gold": "create_task",
+        "predicted": "update_task",
+        "style": "formal",
+        "noisy": "no"
+      },
+      {
+        "text": "Please create a task to renew the insurance policy and mark it low priority.",
+        "gold": "create_task",
+        "predicted": "update_task",
+        "style": "formal",
+        "noisy": "no"
+      },
+      {
+        "text": "whats in the vendor notice about liability limits",
+        "gold": "ask_document_question",
+        "predicted": "chitchat_or_other",
+        "style": "casual",
+        "noisy": "no"
+      },
+      {
+        "text": "whats in the policy document about notice periods",
+        "gold": "ask_document_question",
+        "predicted": "chitchat_or_other",
+        "style": "casual",
+        "noisy": "yes"
+      },
+      {
+        "text": "Can you add read the new policy document as a medium priority item for 9am?",
+        "gold": "create_task",
+        "predicted": "chitchat_or_other",
+        "style": "neutral",
+        "noisy": "no"
+      },
+      {
+        "text": "sorry, please create a task to renew the insurance policy and mark it medium priority.",
+        "gold": "create_task",
+        "predicted": "update_task",
+        "style": "formal",
+        "noisy": "no"
+      },
+      {
+        "text": "Move the same to tomorrow.",
+        "gold": "update_task",
+        "predicted": "chitchat_or_other",
+        "style": "neutral",
+        "noisy": "no"
+      },
+      {
+        "text": "Please create a task to read the new policy document and mark it low priority.",
+        "gold": "create_task",
+        "predicted": "update_task",
+        "style": "formal",
+        "noisy": "no"
+      }
+    ],
+    "tfidf": [
+      {
+        "text": "Please contrast the liability limits in the contract with the policy document.",
+        "gold": "compare_documents",
+        "predicted": "ask_document_question",
+        "style": "formal",
+        "noisy": "no"
+      },
+      {
+        "text": "hey, can you add read the new policy document as a medium priority item for three days from now",
+        "gold": "create_task",
+        "predicted": "update_task",
+        "style": "neutral",
+        "noisy": "yes"
+      },
+      {
+        "text": "Please create a task to read the new policy document and mark it medium priority.",
+        "gold": "create_task",
+        "predicted": "update_task",
+        "style": "formal",
+        "noisy": "no"
+      },
+      {
+        "text": "Please create a task to renew the insurance policy and mark it low priority.",
+        "gold": "create_task",
+        "predicted": "update_task",
+        "style": "formal",
+        "noisy": "no"
+      },
+      {
+        "text": "sorry, please contrast the delivery obligations in the vendor notice with lease.pdf.",
+        "gold": "compare_documents",
+        "predicted": "ask_document_question",
+        "style": "formal",
+        "noisy": "yes"
+      },
+      {
+        "text": "what should I invest in?",
+        "gold": "chitchat_or_other",
+        "predicted": "extract_information",
+        "style": "neutral",
+        "noisy": "no"
+      },
+      {
+        "text": "Who is responsible for payment terms under lease.pdf",
+        "gold": "ask_document_question",
+        "predicted": "extract_information",
+        "style": "formal",
+        "noisy": "yes"
+      },
+      {
+        "text": "quick one -- what are the key points in the policy document?",
+        "gold": "summarise",
+        "predicted": "ask_document_question",
+        "style": "neutral",
+        "noisy": "no"
+      },
+      {
+        "text": "sorry, please create a task to renew the insurance policy and mark it medium priority.",
+        "gold": "create_task",
+        "predicted": "update_task",
+        "style": "formal",
+        "noisy": "no"
+      },
+      {
+        "text": "what time is it in London?",
+        "gold": "chitchat_or_other",
+        "predicted": "extract_information",
+        "style": "casual",
+        "noisy": "no"
+      },
+      {
+        "text": "i need you to show me that.",
+        "gold": "list_tasks",
+        "predicted": "chitchat_or_other",
+        "style": "terse",
+        "noisy": "no"
+      },
+      {
+        "text": "Please create a task to read the new policy document and mark it low priority.",
+        "gold": "create_task",
+        "predicted": "update_task",
+        "style": "formal",
+        "noisy": "no"
+      }
+    ],
+    "llm_fewshot": [
+      {
+        "text": "Show me it.",
+        "gold": "list_tasks",
+        "predicted": "ask_document_question",
+        "style": "terse",
+        "noisy": "no"
+      },
+      {
+        "text": "Summarise what lease.pdf says about liability limits.",
+        "gold": "summarise",
+        "predicted": "ask_document_question",
+        "style": "neutral",
+        "noisy": "no"
+      },
+      {
+        "text": "i need you to show me that.",
+        "gold": "list_tasks",
+        "predicted": "ask_document_question",
+        "style": "terse",
+        "noisy": "no"
+      },
+      {
+        "text": "when is the termination clause in the vendor notice?",
+        "gold": "extract_information",
+        "predicted": "ask_document_question",
+        "style": "neutral",
+        "noisy": "yes"
+      },
+      {
+        "text": "draft a resignation letter",
+        "gold": "chitchat_or_other",
+        "predicted": "create_task",
+        "style": "casual",
+        "noisy": "no"
+      },
+      {
+        "text": "the landlord follow-up is still open nwo.",
+        "gold": "update_task",
+        "predicted": "list_tasks",
+        "style": "terse",
+        "noisy": "yes"
+      },
+      {
+        "text": "the one I added yesterday is still open now.",
+        "gold": "update_task",
+        "predicted": "analyse_tasks",
+        "style": "terse",
+        "noisy": "no"
+      },
+      {
+        "text": "is my data private",
+        "gold": "chitchat_or_other",
+        "predicted": "ask_document_question",
+        "style": "neutral",
+        "noisy": "yes"
+      },
+      {
+        "text": "Show me that one.",
+        "gold": "list_tasks",
+        "predicted": "ask_document_question",
+        "style": "terse",
+        "noisy": "no"
+      },
+      {
+        "text": "quick one -- summarise what the policy document says about termination clauses.",
+        "gold": "summarise",
+        "predicted": "ask_document_question",
+        "style": "neutral",
+        "noisy": "no"
+      },
+      {
+        "text": "Show me the same.",
+        "gold": "list_tasks",
+        "predicted": "chitchat_or_other",
+        "style": "terse",
+        "noisy": "no"
+      },
+      {
+        "text": "Summarise what the contract says about termination clauses",
+        "gold": "summarise",
+        "predicted": "ask_document_question",
+        "style": "neutral",
+        "noisy": "yes"
+      }
+    ]
+  },
+  "breakdowns": {
+    "rule": {
+      "by_style": {
+        "casual": "0.667 (18/27)",
+        "formal": "0.820 (41/50)",
+        "neutral": "0.703 (78/111)",
+        "terse": "0.517 (15/29)"
+      },
+      "by_noise": {
+        "clean": "0.738 (118/160)",
+        "noisy": "0.596 (34/57)"
+      }
+    },
+    "tfidf": {
+      "by_style": {
+        "casual": "0.852 (23/27)",
+        "formal": "0.620 (31/50)",
+        "neutral": "0.757 (84/111)",
+        "terse": "0.621 (18/29)"
+      },
+      "by_noise": {
+        "clean": "0.725 (116/160)",
+        "noisy": "0.702 (40/57)"
+      }
+    },
+    "llm_fewshot": {
+      "by_style": {
+        "casual": "0.963 (26/27)",
+        "formal": "1.000 (50/50)",
+        "neutral": "0.883 (98/111)",
+        "terse": "0.759 (22/29)"
+      },
+      "by_noise": {
+        "clean": "0.925 (148/160)",
+        "noisy": "0.842 (48/57)"
+      }
+    }
+  }
+}

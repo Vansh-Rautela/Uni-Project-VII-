@@ -10,13 +10,17 @@ supervisor-coordinated agents, controlled tool calling and explicit
 verification in one architecture — and then **evaluating them together** on
 multi-step scenarios rather than in isolation.
 
-> **Status: Phase 1 of 10 complete (thin end-to-end slice + evaluation harness).**
+> **Status: Phase 2 of 10 complete (NLP dataset and baselines).**
 > You can register, upload a `.txt`/`.md` document, ask a question and get a
 > grounded answer with citations, create a task from what was found, and
 > reconstruct the whole run from its trace. The evaluation harness runs six
 > scenarios with one command.
-> Built as *stubs* and labelled as such: the NLP layer (one LLM call stands in
-> for it) and the Supervisor (a fixed intent-to-agent map).
+> The NLP dataset exists: 1,425 labelled single-turn utterances, 240 multi-turn
+> dialogues for reference resolution, and 260 ambiguity examples, with rule,
+> TF-IDF and LLM few-shot baselines measured on a test split that is disjoint
+> in both templates and entity vocabulary.
+> Built as *stubs* and labelled as such: the runtime NLP layer (one LLM call
+> stands in for it) and the Supervisor (a fixed intent-to-agent map).
 > Not built: the five separate agents, verification, long-term memory,
 > PDF/DOCX ingestion, five of the seven tools, the chat UI.
 > `docs/ARCHITECTURE.md` marks every layer's real status.
@@ -80,6 +84,10 @@ Supported: `anthropic`, `groq`, `gemini`, `ollama`, and `fake` for tests.
 | `make check` | Everything CI runs: lint, type check, tests |
 | `make eval` | Full evaluation harness → `eval/results/` |
 | `make calibrate` | Measure where the evidence-sufficiency threshold should sit |
+| `make nlp-data` | Regenerate the dataset and lock the frozen test split |
+| `make nlp-baselines` | Run the rule, TF-IDF and LLM baselines → `eval/results/` |
+| `make nlp-stats` | Print every statistic quoted in the dataset card |
+| `make nlp-check` | Fail if the frozen test split has changed |
 | `make train-nlp` | Fine-tune the intent classifier and entity tagger *(phase 3)* |
 | `make llm-models` | List each provider's available model ids |
 | `make db-status` / `db-start` / `db-stop` | The local cluster |
@@ -164,6 +172,9 @@ than guessing:
   measured findings that shape all agent contracts (#7, #8) and the
   specification contradictions that had to be resolved (#16, #18, #19).
 * **`docs/DESIGN.md`** — the frontend's palette, type and layout rationale.
+* **`nlp/DATASET_CARD.md`** — how the dataset was built, what was hand-reviewed,
+  and the limitations that bound every number measured on it. Read this before
+  quoting an NLP figure.
 
 ## Out of scope
 

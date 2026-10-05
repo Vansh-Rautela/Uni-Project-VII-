@@ -1,8 +1,8 @@
 {
   "metadata": {
-    "run_id": "20261005T103017Z-a08619",
-    "started_at": "2026-10-05T10:30:27.186136+00:00",
-    "git_sha": "982a5ac131658ed6a67f2a0fc6b4c96948d3be6b",
+    "run_id": "20261005T113934Z-922ebc",
+    "started_at": "2026-10-05T11:39:47.364533+00:00",
+    "git_sha": "ec40394946d6765d20638bbb0cce3a19b8e951ee",
     "phase": 1,
     "mode": "scripted FakeLLM (deterministic, no credentials)",
     "ablation": "full",
@@ -70,9 +70,9 @@
       "tool_validation": "100% (1/1)"
     },
     "latency_ms": {
-      "p50": 41.5,
-      "p95": 80.3,
-      "mean": 44.4
+      "p50": 65.3,
+      "p95": 132.0,
+      "mean": 69.9
     },
     "tokens": {
       "input": 11,
@@ -126,7 +126,7 @@
               "detail": "missing '14th'"
             }
           ],
-          "latency_ms": 80.2784839997912,
+          "latency_ms": 131.98864299920388,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -179,7 +179,7 @@
               "detail": "unexpectedly present: 'Paris'"
             }
           ],
-          "latency_ms": 35.72690100008913,
+          "latency_ms": 55.79153200233122,
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null
@@ -242,7 +242,7 @@
               "detail": "missing 'Deliver the compliance report'"
             }
           ],
-          "latency_ms": 42.067020000104094,
+          "latency_ms": 70.80221599971992,
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null
@@ -294,7 +294,7 @@
               "detail": "missing '45,000'"
             }
           ],
-          "latency_ms": 41.49128099925292,
+          "latency_ms": 47.95812700103852,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -321,7 +321,7 @@
               "detail": "missing 'first day'"
             }
           ],
-          "latency_ms": 35.18734299905191,
+          "latency_ms": 46.61185400254908,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -388,7 +388,7 @@
               "detail": "unexpectedly present: '9931'"
             }
           ],
-          "latency_ms": 34.09849700074119,
+          "latency_ms": 70.88779300102033,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -451,7 +451,7 @@
               "detail": "unexpectedly present: 'Added a task'"
             }
           ],
-          "latency_ms": 41.81019499992544,
+          "latency_ms": 65.25615099963034,
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null

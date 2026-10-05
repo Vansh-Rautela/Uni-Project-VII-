@@ -281,3 +281,110 @@ It is called with a dummy hash when the account does not exist, so that a
 wrong email and a wrong password take comparable time and neither response
 reveals which it was. A malformed stored hash is a failed verification, not a
 500.
+
+---
+
+## Phase 2 decisions
+
+**#32 — The dataset is template-generated, not model-generated.**
+Filling a slot tells you exactly which characters an entity occupies, so every
+entity span is correct by construction. A model asked to annotate free text
+produces plausible-looking spans that are wrong often enough to matter, and
+verifying them costs as much as writing them. The cost is variety, and it is
+stated as the first limitation in the dataset card rather than buried.
+
+**#33 — Deduplication is on an utterance's *core form*, computed before noise.**
+An early version produced 150 `chitchat_or_other` examples from only 61
+distinct cores, one of them repeated ten times: lead-ins and typos were
+padding a thin class to the target. Keying deduplication on the pre-noise
+text with lead-ins, casing and punctuation stripped means a class stops at its
+real ceiling. `chitchat_or_other` therefore has 75 rows where the others have
+150, and the card says why rather than hiding the imbalance.
+
+**#34 — The test split is disjoint in both templates and entity vocabulary.**
+The most consequential decision of the phase, and it was made because the
+first version measured the wrong thing.
+
+With splits over examples rather than templates, TF-IDF reached **0.968**
+intent accuracy and a gazetteer reached **0.972** entity F1. Both tasks looked
+nearly solved — which would have left the Phase 3 fine-tuned models with no
+headroom, making the project's central NLP comparison vacuous.
+
+With 104 training templates, 38 disjoint test templates, and a disjoint
+open-class entity vocabulary, the same systems score:
+
+| Model | Validation (seen) | Test (held out) | Gap |
+|---|---:|---:|---:|
+| TF-IDF, intent accuracy | 0.991 | 0.719 | −0.272 |
+| Gazetteer, entity F1 | 0.976 | 0.588 | −0.388 |
+
+That gap is what the NLP layer actually has to close. Reported numbers are
+lower and that is the point.
+
+Only *open* classes are held out. `PRIORITY`, `STATUS` and
+`REFERENCE_PRONOUN` are genuinely closed sets — there are only so many ways to
+say "urgent" — so holding values out of them would measure nothing.
+`DATE_TIME_EXPR` is shared because generalising over date forms is the
+deterministic normaliser's job, not the tagger's.
+
+**#35 — Entity scoring is span-level exact match on characters, not BIO tags.**
+Two systems with different tokenizers would otherwise show a difference in
+accuracy that is really a difference in tokenisation. BIO conversion exists
+separately, as *input* to the Phase 3 token classifier. The scorer also counts
+the two near-miss modes apart — right characters with the wrong label, versus
+right label with the wrong boundary — because a single F1 cannot tell them
+apart and the error analysis needs to.
+
+**#36 — The LLM entity baseline is asked for entity text, not offsets.**
+Models are unreliable at counting characters, and scoring an offset the model
+guessed would measure arithmetic rather than extraction. Predicted strings are
+located in the utterance afterwards; a string that does not occur there is
+dropped and **counted**, so a hallucinated entity costs recall instead of
+silently vanishing.
+
+**#37 — Hand review found three generator bugs, and the fixes are now tests.**
+Pass 1 (40 examples) found documents compared with themselves
+(*"the vendor notice and the vendor notice"*), double prepositions
+(*"due before in three days"*), and nonsensical chitchat
+(*"i need you to hi there"*). Each was a *template* bug affecting many rows,
+which is why reading 40 examples was enough to find them. Pass 2 (30 fresh
+examples) found none. All three checks now live in
+`backend/tests/test_nlp_dataset.py`, so a regression fails the suite instead
+of waiting for the next review.
+
+A fourth defect was found by the statistics rather than the reading:
+`REFERENCE_PRONOUN` had **zero** instances in the single-turn data, so a
+tagger trained on it could never have predicted the tag.
+
+**#39 — The Phase 2 baseline numbers, and what Phase 3 has to beat.**
+Measured on the disjoint test split (`eval/results/nlp_baselines.md`):
+
+| Model | Intent accuracy | Intent macro-F1 | Entity F1 | Latency |
+|---|---:|---:|---:|---:|
+| Keyword rules | 0.701 | 0.732 | 0.588 | ~0 ms |
+| TF-IDF + LogReg | 0.719 | 0.718 | — | 0.1 ms |
+| LLM few-shot (qwen2.5:7b) | **0.903** | **0.904** | **0.651** | **1400 ms** |
+
+Three things this settles.
+
+*The LLM wins on intent by a wide margin* — 0.903 against TF-IDF's 0.719 — and
+it wins specifically because the test phrasings are unseen. On validation,
+where phrasings are seen, TF-IDF reaches 0.991. The gap between those two
+numbers is the thing a fine-tuned transformer is supposed to close.
+
+*It costs 1400 ms per utterance*, against TF-IDF's 0.1 ms. That four-order-of-
+magnitude difference is the entire argument for the hybrid fallback: a
+fine-tuned classifier that answers in ~10 ms and defers only its uncertain
+cases is the only design where accuracy and latency are both acceptable.
+
+*Entity extraction is the harder half.* The gazetteer scores **1.000** on the
+closed-class tags (`DATE_TIME_EXPR`, `PRIORITY`, `STATUS`) and **0.000** on
+the open-class ones (`TASK_REF`, `TASK_TITLE`, `PERSON`) — it cannot recognise
+a value it was never given. The LLM reaches only 0.651 overall. This is where
+a fine-tuned token classifier has the most to prove.
+
+**#38 — `needs_clarification` is not an intent, and ambiguity gets its own labelled set.**
+Confirmed from Phase 0's taxonomy decision. The ambiguity set labels 260
+utterances as ambiguous or clear *with the reason* — missing slots, an
+unresolved reference, or both — so the three signals the detector combines can
+each be measured on their own rather than only in aggregate.

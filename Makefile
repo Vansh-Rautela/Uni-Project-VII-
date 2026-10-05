@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PYTHONPATH := backend:.
 
 .PHONY: help setup up down api worker frontend db-setup db-start db-stop db-status db-reset \
-        migrate migration test test-all lint format typecheck check eval calibrate train-nlp llm-models clean
+        migrate migration test test-all lint format typecheck check eval calibrate nlp-data nlp-stats nlp-check nlp-baselines train-nlp llm-models clean
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -68,6 +68,16 @@ eval: ## Run the full evaluation harness and write eval/results/
 	uv run python -m eval.runner --all
 calibrate: ## Measure where the evidence-sufficiency threshold should sit
 	uv run python -m eval.calibrate
+nlp-data: ## Regenerate the NLP dataset and lock the frozen test split
+	uv run python -m nlp.data.generate
+	uv run python -m nlp.data.dialogues
+	uv run python -m nlp.data.stats --lock
+nlp-stats: ## Print every dataset statistic quoted in the dataset card
+	uv run python -m nlp.data.stats
+nlp-check: ## Fail if the frozen test split has changed
+	uv run python -m nlp.data.stats --check
+nlp-baselines: ## Run the rule, TF-IDF and LLM baselines and write results
+	uv run python -m nlp.baselines.run_all
 train-nlp: ## Train the intent classifier and entity tagger
 	uv run python -m nlp.train.run_all
 llm-models: ## List the models each configured provider actually offers
