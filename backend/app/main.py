@@ -15,7 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import Response
 
-from app.api import health
+from app.api import auth, chat, documents, health, tasks
 from app.core.config import get_settings
 from app.core.embedder import build_embedder
 from app.core.llm.registry import LLMRegistry
@@ -78,6 +78,10 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(health.router)
+    app.include_router(auth.router)
+    app.include_router(chat.router)
+    app.include_router(documents.router)
+    app.include_router(tasks.router)
     return app
 
 

@@ -43,6 +43,17 @@ def test_ablation_diff_names_only_what_changed() -> None:
 
 
 def test_secrets_are_not_printed() -> None:
-    s = _settings(jwt_secret="super-secret-value")
-    assert "super-secret-value" not in str(s)
-    assert s.jwt_secret.get_secret_value() == "super-secret-value"
+    secret = "super-secret-value-that-is-long-enough-1234"
+    s = _settings(jwt_secret=secret)
+    assert secret not in str(s)
+    assert s.jwt_secret.get_secret_value() == secret
+
+
+def test_short_jwt_secret_is_rejected() -> None:
+    """RFC 7518 3.2: a sub-32-char HMAC key makes HS256 brute-forceable."""
+    with pytest.raises(ValueError, match="at least 32 characters"):
+        _settings(jwt_secret="too-short")
+
+
+def test_generated_secret_is_long_enough() -> None:
+    assert len(_settings().jwt_secret.get_secret_value()) >= 32

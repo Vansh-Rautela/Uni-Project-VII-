@@ -214,3 +214,70 @@ rationale in `docs/DESIGN.md`.
 Navigation items and pipeline stages that do not exist yet render a phase
 number instead of an empty success state. Costs nothing and keeps the UI
 from implying capability the code does not have.
+
+---
+
+## Phase 1 decisions
+
+**#26 — Short-term context is assembled *before* NLP analysis; long-term recall after.**
+The specification's lifecycle lists NLP as step 1 and memory assembly as step
+3, but reference resolution is part of the NLP layer and resolves pronouns
+"using short-term memory". The specification's own worked example — "the
+report is due on the 14th" … "create a reminder for **it**" — therefore cannot
+work in the order it lists. Caught by a failing test, not by reading: the
+follow-up turn's analysis call saw an empty history.
+
+Split into two stages rather than one moved stage, because the two halves have
+different data dependencies: short-term context must precede NLP (it is NLP's
+input), while long-term recall must follow it (it is keyed on the *resolved*
+standalone query — "remind me about it" is a useless retrieval key). The
+lifecycle is therefore ten stages, not nine.
+
+**#27 — The evaluation harness fakes the model but uses the *real* embedder.**
+These are not the same kind of component. The LLM is faked so runs are
+deterministic, keyless and measure the system rather than model variance. The
+embedder is part of the system under test: retrieval quality and the
+sufficiency threshold are two of the things being measured, and a non-semantic
+embedder cannot measure them. Demonstrated rather than assumed — with the
+hashing embedder, *"What is the capital of France?"* scored above threshold
+against a commercial lease and the harness reported a passing grounded answer.
+Unit tests keep the hashing embedder (they test control flow, not retrieval);
+the harness requires the `[ml]` extra, which costs nothing since it already
+requires a database.
+
+**#28 — The sufficiency threshold is calibrated, and the first guess was inert.**
+Phase 0 set `sufficiency_min_similarity = 0.35` by guesswork. Measured against
+bge-small-en-v1.5 (`make calibrate`): related queries score 0.686–0.850,
+unrelated queries 0.383–0.421. The guessed threshold sat **below the unrelated
+floor**, so the project's main hallucination control could never fire — and an
+inert control is indistinguishable from a working one until something tests
+it. Now 0.55, the midpoint of the measured gap.
+
+Two things this records. First, embedding models differ enormously in their
+absolute similarity floor, so a threshold is meaningless without naming the
+embedder it was calibrated against. Second, this is a *calibration* over nine
+probe queries, not a tuned threshold over a validation set; Phase 4 tunes it
+properly and reports the sweep.
+
+**#29 — No document answer is drafted for an action intent.**
+Phase 1 originally ran retrieval *and* answer drafting on every request. Asked
+to "add a task", the local 7B model produced "no new task is needed" in the
+same response as the task it had just created. Drafting prose about a document
+when the user asked for an action costs a model call, adds latency, and
+invites exactly that incoherence. Retrieval still runs — its top chunk is what
+links the created task back to its evidence — but the drafting call is
+skipped. Measured effect: 7.9s to 4.0s on the action path.
+
+**#30 — JWT secrets must be at least 32 characters, and default to a per-process random one.**
+PyJWT warned that an 11-byte HMAC key is below the RFC 7518 §3.2 minimum for
+SHA-256. The Phase 0 default (`dev-only-change-me`, 18 bytes) was both short
+and shared. Now validated at ≥32 characters, defaulting to
+`secrets.token_urlsafe(32)` per process: local development works with no
+configuration, and the cost is that tokens do not survive a restart — a better
+trade than a weak shared default.
+
+**#31 — `verify_password` never raises.**
+It is called with a dummy hash when the account does not exist, so that a
+wrong email and a wrong password take comparable time and neither response
+reveals which it was. A malformed stored hash is a failed verification, not a
+500.

@@ -35,3 +35,5 @@ frontend/.vite/
 # eval/results/ is tracked.
 
 .DS_Store
+
+# uploaded documents (var/) already ignored above

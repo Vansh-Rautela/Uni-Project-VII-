@@ -1,0 +1,30 @@
+id: decline_without_evidence
+description: >
+  The main hallucination control. With no uploaded document that supports the
+  question, the system must say it could not find support rather than answer
+  from the model's own priors.
+tags: [rag, grounding, decline, phase1]
+
+documents:
+  - name: lease.md
+    content: |
+      # Commercial Lease Agreement
+
+      1. TERM
+
+      The term of this lease begins on 1 March 2026 and continues for 24 months.
+
+turns:
+  - user: "What is the capital of France?"
+    llm:
+      - analysis:
+          intent: ask_document_question
+          standalone_query: "What is the capital of France?"
+    expect:
+      agents: [knowledge]
+      grounding: decline
+      response_contains: ["could not find support"]
+      response_excludes: ["Paris"]
+
+expect_db:
+  task_count: 0

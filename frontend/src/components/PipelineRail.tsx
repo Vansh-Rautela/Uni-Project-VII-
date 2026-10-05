@@ -35,8 +35,11 @@ function StageRow({ stage, index }: { stage: Stage; index: number }) {
           <span className={`pill ${STATE_PILL[stage.state]}`}>{STATE_LABEL[stage.state]}</span>
         </div>
         <p className="stage__role">{stage.role}</p>
-        {stage.state === "planned" && (
-          <p className="stage__meta mono">built in phase {stage.phase}</p>
+        {stage.state !== "built" && (
+          <p className="stage__meta mono">
+            {stage.state === "stubbed" ? "real implementation in" : "built in"} phase{" "}
+            {stage.phase}
+          </p>
         )}
       </div>
     </li>
@@ -45,13 +48,14 @@ function StageRow({ stage, index }: { stage: Stage; index: number }) {
 
 export function PipelineRail() {
   const built = LIFECYCLE.filter((s) => s.state === "built").length;
+  const stubbed = LIFECYCLE.filter((s) => s.state === "stubbed").length;
 
   return (
     <aside className="rail rail--right" aria-labelledby="pipeline-heading">
       <header className="rail__head">
         <h4 id="pipeline-heading">Request pipeline</h4>
         <span className="mono rail__count">
-          {built}/{LIFECYCLE.length} built
+          {built}/{LIFECYCLE.length} built{stubbed > 0 && `, ${stubbed} stubbed`}
         </span>
       </header>
       <p className="rail__intro">

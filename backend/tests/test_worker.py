@@ -21,7 +21,7 @@ async def _seed(engine: AsyncEngine, remind_at: datetime) -> tuple[uuid.UUID, uu
                 "INSERT INTO users (id, email, password_hash, timezone) "
                 "VALUES (:id, :email, 'x', 'UTC')"
             ),
-            {"id": user_id, "email": f"{user_id}@test.local"},
+            {"id": user_id, "email": f"{user_id}@example.com"},
         )
         task_id = uuid.uuid4()
         await s.execute(

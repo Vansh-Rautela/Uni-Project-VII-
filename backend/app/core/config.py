@@ -10,6 +10,7 @@ Secrets are read from the environment only; no key has a default value.
 
 from __future__ import annotations
 
+import secrets
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -18,6 +19,8 @@ from pydantic import BaseModel, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+
+MIN_JWT_SECRET_CHARS = 32
 
 NlpVariant = Literal["rule", "tfidf", "llm", "finetuned", "hybrid"]
 GroundingChecker = Literal["llm", "nli"]
@@ -68,8 +71,18 @@ class RagSettings(BaseModel):
     chunk_overlap_tokens: int = 64
     retrieval_k: int = 6
     rerank_k: int = 20
-    # Main hallucination control (Section 7). Tuned on validation queries only.
-    sufficiency_min_similarity: float = 0.35
+    # Main hallucination control (Section 7).
+    #
+    # Calibrated against bge-small-en-v1.5, not guessed: `make calibrate`
+    # measures related vs unrelated queries over a sample corpus. bge-small's
+    # absolute cosine floor is high -- unrelated text still scores ~0.38-0.42 --
+    # so a low threshold can never decline anything. The first guess of 0.35
+    # sat *below* the unrelated floor and was therefore inert.
+    #
+    # This is a calibration, not a tuned value: it comes from a handful of
+    # probe queries, not a validation set. Phase 4 tunes it properly and
+    # reports the sweep.
+    sufficiency_min_similarity: float = 0.55
     sufficiency_min_chunks: int = 1
     max_upload_bytes: int = 20 * 1024 * 1024
     allowed_upload_suffixes: tuple[str, ...] = (".pdf", ".docx", ".txt", ".md")
@@ -110,7 +123,10 @@ class Settings(BaseSettings):
     log_json: bool = True
 
     # --- auth (Section 3 default: JWT + per-user isolation) ---
-    jwt_secret: SecretStr = SecretStr("dev-only-change-me")
+    # Generated per process when unset: local development works out of the
+    # box, and the cost is that tokens do not survive a restart. A weak shared
+    # default would be worse than that inconvenience.
+    jwt_secret: SecretStr = Field(default_factory=lambda: SecretStr(secrets.token_urlsafe(32)))
     jwt_algorithm: str = "HS256"
     jwt_access_ttl_minutes: int = 60 * 12
     cors_origins: tuple[str, ...] = ("http://localhost:5173",)
@@ -149,6 +165,19 @@ class Settings(BaseSettings):
     ablation: AblationFlags = Field(default_factory=AblationFlags)
 
     seed: int = 20251005
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def _secret_long_enough(cls, v: SecretStr) -> SecretStr:
+        """RFC 7518 3.2: an HMAC key must be at least as long as the hash
+        output. A short secret makes HS256 signatures brute-forceable."""
+        if len(v.get_secret_value()) < MIN_JWT_SECRET_CHARS:
+            raise ValueError(
+                f"JWT_SECRET must be at least {MIN_JWT_SECRET_CHARS} characters "
+                "(RFC 7518 3.2). Generate one with: "
+                "python -c 'import secrets; print(secrets.token_urlsafe(32))'"
+            )
+        return v
 
     @field_validator("llm_default")
     @classmethod

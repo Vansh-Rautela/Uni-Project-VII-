@@ -10,11 +10,15 @@ supervisor-coordinated agents, controlled tool calling and explicit
 verification in one architecture — and then **evaluating them together** on
 multi-step scenarios rather than in isolation.
 
-> **Status: Phase 0 of 10 complete (foundations).**
-> Built: configuration, structured logging, the four-provider LLM abstraction,
-> embeddings, the 11-table schema with pgvector, health reporting, the reminder
-> worker, and the frontend shell with its design system.
-> Not built yet: NLP layer, RAG, memory, agents, tools, verification, chat.
+> **Status: Phase 1 of 10 complete (thin end-to-end slice + evaluation harness).**
+> You can register, upload a `.txt`/`.md` document, ask a question and get a
+> grounded answer with citations, create a task from what was found, and
+> reconstruct the whole run from its trace. The evaluation harness runs six
+> scenarios with one command.
+> Built as *stubs* and labelled as such: the NLP layer (one LLM call stands in
+> for it) and the Supervisor (a fixed intent-to-agent map).
+> Not built: the five separate agents, verification, long-term memory,
+> PDF/DOCX ingestion, five of the seven tools, the chat UI.
 > `docs/ARCHITECTURE.md` marks every layer's real status.
 
 B.Tech minor project (two students). A functional proof of concept for an
@@ -74,7 +78,8 @@ Supported: `anthropic`, `groq`, `gemini`, `ollama`, and `fake` for tests.
 | `make api` / `make frontend` / `make worker` | One process at a time |
 | `make test` | Unit and integration tests — no API key, no network |
 | `make check` | Everything CI runs: lint, type check, tests |
-| `make eval` | Full evaluation harness → `eval/results/` *(phase 1)* |
+| `make eval` | Full evaluation harness → `eval/results/` |
+| `make calibrate` | Measure where the evidence-sufficiency threshold should sit |
 | `make train-nlp` | Fine-tune the intent classifier and entity tagger *(phase 3)* |
 | `make llm-models` | List each provider's available model ids |
 | `make db-status` / `db-start` / `db-stop` | The local cluster |
@@ -84,8 +89,12 @@ Supported: `anthropic`, `groq`, `gemini`, `ollama`, and `fake` for tests.
 ### Testing
 
 ```bash
-make test          # 55 tests, ~0.6s
+make test          # 107 tests, ~3s
+make eval          # 6 scenarios -> eval/results/latest.md
 ```
+
+The harness needs the local database and the `[ml]` extra (for the real
+embedder); `make setup` installs both.
 
 Markers: `needs_db` (local cluster), `needs_ml` (the `[ml]` extra),
 `live_llm` (real provider credentials; deselected by default).
@@ -118,6 +127,34 @@ eval/            scenarios, metrics, runner, ablations, results
 frontend/        React + Vite + TypeScript console
 docs/            ARCHITECTURE.md, DECISIONS.md, DESIGN.md, EVAL_REPORT.md
 ```
+
+## Try it
+
+```bash
+make up
+TOKEN=$(curl -s -X POST localhost:8000/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"you@example.com","password":"a-long-enough-password"}' \
+  | python -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
+
+curl -X POST localhost:8000/documents -H "Authorization: Bearer $TOKEN" \
+  -F "file=@your-document.md"
+
+curl -X POST localhost:8000/chat -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"What deadlines are in that document?"}'
+```
+
+The response carries a `request_id`; `GET /traces/{request_id}` returns the
+full record of how it was produced — every stage, its latency, model and token
+counts, every tool proposal and its validation outcome, and the configuration
+snapshot that produced it.
+
+Ask about something the documents do not cover and the system declines rather
+than guessing:
+
+> I could not find support for that in your uploaded documents, so I would
+> rather not guess. (best similarity 0.421 is below the 0.55 threshold)
 
 ## Documentation
 

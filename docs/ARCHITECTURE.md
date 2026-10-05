@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status: Phase 0 of 10.** This document describes the intended architecture
+> **Status: Phase 1 of 10.** This document describes the intended architecture
 > and marks, per layer, what is actually implemented. Anything marked
 > *planned* does not exist yet. Nothing here claims a capability the code does
 > not have.
@@ -12,18 +12,23 @@ Every meaningful request follows nine stages:
 ```
 natural language
       │
-  1 ──┤ NLP analysis ............. intent, entities, times, references   (planned, phase 3)
-  2 ──┤ Ambiguity gate ........... short-circuit to a question           (planned, phase 3)
-  3 ──┤ Memory assembly .......... window + summary + long-term recall   (planned, phase 5)
-  4 ──┤ Supervisor routing ....... ordered plan, agent per step          (planned, phase 6)
-  5 ──┤ Agent execution .......... Knowledge / Task / Analysis           (planned, phase 6)
-  6 ──┤ Tool validation ......... schema + allowlist, then execute       (planned, phase 1/7)
-  7 ──┤ Verification ............. row read-back, claim support          (planned, phase 8)
-  8 ──┤ Response ................. grounded answer with citations        (planned, phase 1)
-  9 ──┤ Memory write + trace ..... write policy, persist trace           (planned, phase 1/5)
+  1 ──┤ Short-term context ....... sliding window of recent turns        BUILT
+  2 ──┤ NLP analysis ............. intent, entities, times, references   stub -> phase 3
+  3 ──┤ Ambiguity gate ........... short-circuit to a question           phase 3
+  4 ──┤ Long-term recall ......... stored facts and preferences          phase 5
+  5 ──┤ Supervisor routing ....... ordered plan, agent per step          stub -> phase 6
+  6 ──┤ Agent execution .......... Knowledge / Task / Analysis           stub -> phase 6
+  7 ──┤ Tool validation .......... schema + allowlist, then execute      BUILT
+  8 ──┤ Verification ............. row read-back, claim support          phase 8
+  9 ──┤ Response ................. grounded answer, or an honest decline BUILT
+ 10 ──┤ Trace & memory write ..... persist trace; write policy           BUILT / phase 5
       │
    response
 ```
+
+Short-term context precedes NLP analysis because reference resolution needs
+the history to resolve "it" against; long-term recall follows it because it is
+keyed on the *resolved* standalone query (DECISIONS #26).
 
 The frontend's right-hand rail renders exactly this list, which is why
 `frontend/src/lib/lifecycle.ts` and this section must stay in step.
@@ -45,13 +50,19 @@ LLM calls. Crossing that line always goes through a typed contract.
 | Data model (11 tables) | `app/db/models.py` | **built** |
 | Health reporting | `app/api/health.py` | **built** |
 | Reminder delivery | `worker/main.py` | **built** |
-| NLP understanding | `app/nlp/` | planned — phase 3 |
-| Conversational memory | `app/memory/` | planned — phase 5 |
-| Knowledge / RAG | `app/rag/` | planned — phase 4 |
-| Agents | `app/agents/` | planned — phase 6 |
-| Tools | `app/tools/` | planned — phase 1, 7 |
-| Verification | `app/verification/` | planned — phase 8 |
-| Graph wiring | `app/graph/` | planned — phase 1 |
+| Auth and per-user scoping | `app/core/security.py`, `app/api/auth.py` | **built** |
+| Repositories (isolation boundary) | `app/db/repositories.py` | **built** |
+| Tool layer: schemas, allowlists, executor, audit | `app/tools/` | **built** (2 of 7 tools) |
+| RAG: extraction, chunking, retrieval, sufficiency | `app/rag/` | **built** (.txt/.md) |
+| Graph wiring and the ten stages | `app/graph/` | **built** |
+| Evaluation harness | `eval/` | **built** |
+| Agent contracts | `app/agents/contracts.py` | **built** |
+| NLP understanding | `app/nlp/` | stub — phase 3 |
+| Conversational memory (long-term) | `app/memory/` | phase 5 |
+| PDF/DOCX ingestion, rerank, hybrid search | `app/rag/` | phase 4 |
+| The five separate agents | `app/agents/` | phase 6 |
+| Remaining five tools | `app/tools/` | phase 7 |
+| Verification | `app/verification/` | phase 8 |
 
 ## The LLM boundary
 
@@ -107,3 +118,24 @@ The database runs in userspace on port 5433 with pgvector compiled into
 `AblationFlags` in `app/core/config.py`, whose defaults *are* the full system
 — so an ablation is fully described by its diff from the defaults, and
 `diff_from_full()` produces that diff for the run record.
+
+
+## Evaluation
+
+`eval/` runs every scenario against the real stack in process -- the same
+graph, tools, repositories and database the API uses.
+
+**What is faked and what is not.** The model is faked (`FakeLLM`, scripted per
+turn) so runs are deterministic, keyless, and measure the system rather than
+model variance. The embedder is **real**, because retrieval quality and the
+sufficiency threshold are among the things being measured and a non-semantic
+embedder cannot measure them (DECISIONS #27).
+
+**Three outcomes, not two.** A check is `pass`, `fail`, or `n/a` -- the last
+meaning the scenario asserted something whose subsystem does not exist in this
+phase. An `n/a` is never counted as a pass, and the report names the phase that
+will make it measurable. This is what lets a scenario be written once and
+accumulate across phases instead of being rewritten (DECISIONS #18).
+
+Rates are always printed with their denominators. "100% (4/4)" and "100%
+(400/400)" are different claims and the report must not let them read alike.

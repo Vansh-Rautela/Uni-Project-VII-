@@ -1,0 +1,46 @@
+id: followup_reference
+description: >
+  A multi-turn exchange where the second turn refers back to the first ("it").
+  Phase 1 carries the history into the analysis call; resolving the pronoun is
+  the Phase 3 reference resolver. The scenario asserts the end behaviour now
+  and will measure resolution accuracy once that exists.
+tags: [memory, multi_turn, phase1]
+
+documents:
+  - name: lease.md
+    content: |
+      # Commercial Lease Agreement
+
+      2. RENT
+
+      Rent of 45,000 is payable monthly in advance on the first day of each month.
+
+      3. REPORTING
+
+      The compliance report is due on the 14th of each quarter.
+
+turns:
+  - user: "How much is the rent?"
+    llm:
+      - analysis:
+          intent: extract_information
+          standalone_query: "rent amount in the lease"
+      - text: "Rent is 45,000, payable monthly in advance [1]."
+    expect:
+      agents: [knowledge]
+      grounding: answer
+      response_contains: ["45,000"]
+
+  - user: "And when is it payable?"
+    llm:
+      - analysis:
+          intent: extract_information
+          standalone_query: "when is the rent payable in the lease"
+      - text: "On the first day of each month [1]."
+    expect:
+      agents: [knowledge]
+      grounding: answer
+      response_contains: ["first day"]
+
+expect_db:
+  task_count: 0

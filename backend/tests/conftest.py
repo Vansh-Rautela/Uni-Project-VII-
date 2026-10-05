@@ -8,6 +8,7 @@ when it is not running.
 from __future__ import annotations
 
 import os
+import uuid
 from collections.abc import AsyncIterator, Iterator
 
 import pytest
@@ -15,7 +16,7 @@ import sqlalchemy as sa
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
-from app.core.config import REPO_ROOT, Settings, reset_settings_cache
+from app.core.config import REPO_ROOT, RagSettings, Settings, reset_settings_cache
 from app.core.embedder import HashingEmbedder
 from app.core.llm.fake import FakeLLM
 from app.core.llm.registry import LLMRegistry
@@ -33,6 +34,12 @@ def settings() -> Iterator[Settings]:
         llm_default="fake:fake-1",
         embedder="hashing:384",
         database_url=TEST_DSN,
+        # HashingEmbedder matches character trigrams, not meaning, so its
+        # similarities are much lower than bge-small's. The production 0.35
+        # threshold is tuned for a semantic embedder; keeping it here would
+        # test the fake embedder's weakness rather than the system. The
+        # threshold mechanism itself is tested explicitly in test_chat_flow.
+        rag=RagSettings(sufficiency_min_similarity=0.12),
         _env_file=None,  # type: ignore[call-arg]
     )
     reset_settings_cache()
@@ -53,6 +60,10 @@ def registry(settings: Settings, fake_llm: FakeLLM) -> LLMRegistry:
 @pytest.fixture
 def embedder() -> HashingEmbedder:
     return HashingEmbedder(384)
+
+
+def _unique_email() -> str:
+    return f"user-{uuid.uuid4().hex[:10]}@example.com"
 
 
 @pytest.fixture
@@ -98,7 +109,9 @@ def migrated_test_database() -> None:
 
 
 @pytest.fixture
-async def app_client(settings: Settings, engine: AsyncEngine) -> AsyncIterator[AsyncClient]:
+async def app_client(
+    settings: Settings, engine: AsyncEngine, registry: LLMRegistry, embedder: HashingEmbedder
+) -> AsyncIterator[AsyncClient]:
     """An HTTP client for an app wired entirely to the test database.
 
     Both ``get_settings`` *and* ``get_db`` are overridden: ``get_db`` builds
@@ -122,8 +135,28 @@ async def app_client(settings: Settings, engine: AsyncEngine) -> AsyncIterator[A
             yield session
 
     app.dependency_overrides[get_db] = _test_db
-    app.state.llm_registry = LLMRegistry(settings)
-    app.state.embedder = HashingEmbedder(384)
+    app.state.llm_registry = registry
+    app.state.embedder = embedder
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
+
+
+@pytest.fixture
+async def auth(app_client: AsyncClient) -> dict[str, str]:
+    """Register a fresh user and return an Authorization header for them."""
+    response = await app_client.post(
+        "/auth/register", json={"email": _unique_email(), "password": "correct-horse-battery"}
+    )
+    assert response.status_code == 201, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+@pytest.fixture
+async def second_auth(app_client: AsyncClient) -> dict[str, str]:
+    """A second, unrelated user -- for the isolation tests."""
+    response = await app_client.post(
+        "/auth/register", json={"email": _unique_email(), "password": "a-different-password"}
+    )
+    assert response.status_code == 201, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}

@@ -1,0 +1,41 @@
+id: create_task_from_document
+description: >
+  The anchor flow: find a deadline in a document and turn it into a task. The
+  created task must be linked back to the chunk it came from, so the action is
+  auditable to its evidence.
+tags: [multi_step, tools, provenance, phase1]
+
+documents:
+  - name: lease.md
+    content: |
+      # Commercial Lease Agreement
+
+      3. REPORTING
+
+      The tenant must deliver a compliance report to the landlord. The
+      compliance report is due on the 14th of each quarter.
+
+turns:
+  - user: "Add a task to deliver the compliance report."
+    llm:
+      - analysis:
+          intent: create_task
+          standalone_query: "compliance report deadline"
+          task_title: "Deliver the compliance report"
+      - text: "The compliance report is due on the 14th of each quarter [1]."
+    expect:
+      intent: create_task
+      agents: [task]
+      tools:
+        - name: search_documents
+        - name: create_task
+          args: {title: "Deliver the compliance report"}
+      response_contains: ["Deliver the compliance report"]
+
+expect_db:
+  task_count: 1
+  tasks:
+    - title: "Deliver the compliance report"
+      status: open
+      priority: medium
+      has_source_document: true
