@@ -15,6 +15,13 @@ const PILL: Record<ComponentStatus, string> = {
   down: "pill--crit",
 };
 
+/** CSS `capitalize` turns "llm" into "Llm". Name components properly instead. */
+const COMPONENT_NAME: Record<string, string> = {
+  database: "Database",
+  embedder: "Embeddings",
+  llm: "Language models",
+};
+
 const SUMMARY: Record<ComponentStatus, string> = {
   ok: "All components ready.",
   degraded: "Running with reduced capability.",
@@ -102,7 +109,7 @@ export function SystemStatus() {
           {Object.entries(health.components).map(([name, component]) => (
             <article className="card component" key={name}>
               <header className="component__head">
-                <h4>{name}</h4>
+                <h4>{COMPONENT_NAME[name] ?? name}</h4>
                 <span className={`pill ${PILL[component.status]}`}>{component.status}</span>
               </header>
               {component.detail && <p className="component__detail">{component.detail}</p>}

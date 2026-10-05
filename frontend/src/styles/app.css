@@ -126,12 +126,13 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  align-items: start;   /* cards size to their content; no dead space */
   gap: var(--s-4);
 }
 
 .component { padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); }
 .component__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
-.component__head h4 { text-transform: capitalize; }
+
 .component__detail {
   color: var(--warn);
   background: var(--warn-soft);
