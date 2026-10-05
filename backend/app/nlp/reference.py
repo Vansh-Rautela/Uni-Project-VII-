@@ -291,6 +291,54 @@ class LLMRewriteResolver(Resolver):
         )
 
 
+#: Words carried by almost any sentence; their presence says nothing about
+#: whether one sentence is a rewrite of another.
+_STOPWORDS = frozenset(
+    (
+        "a",
+        "an",
+        "the",
+        "is",
+        "are",
+        "was",
+        "were",
+        "be",
+        "been",
+        "do",
+        "does",
+        "did",
+        "to",
+        "of",
+        "in",
+        "on",
+        "at",
+        "for",
+        "with",
+        "and",
+        "or",
+        "if",
+        "it",
+        "that",
+        "this",
+        "these",
+        "those",
+        "my",
+        "your",
+        "our",
+        "their",
+        "me",
+        "you",
+        "we",
+        "they",
+        "i",
+    )
+)
+
+
+def _content_words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in _STOPWORDS}
+
+
 def _rejects_rewrite(original: str, rewritten: str) -> str | None:
     """Reasons to discard a rewrite rather than trust it."""
     if not rewritten:
@@ -306,4 +354,16 @@ def _rejects_rewrite(original: str, rewritten: str) -> str | None:
         r"\b\d{4}-\d{2}-\d{2}\b", original
     ):
         return "converted a date expression to a calendar date"
+
+    # A rewrite replaces the pronoun and keeps everything else. One that
+    # shares none of the original's content words is not a rewrite at all --
+    # it is the model answering the question, or continuing the conversation.
+    # Observed in practice: "And when is it payable?" came back as "On the
+    # first day of each month", which is an answer wearing a rewrite's clothes
+    # and would have gone to retrieval as the user's query.
+    original_words = _content_words(original)
+    if original_words:
+        kept = original_words & _content_words(rewritten)
+        if not kept:
+            return "shares no content word with the original; not a rewrite"
     return None

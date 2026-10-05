@@ -1,0 +1,772 @@
+{
+  "reports": [
+    {
+      "metrics": {
+        "mode": "policy",
+        "model": "deterministic",
+        "n": 27,
+        "precision": 0.4737,
+        "recall": 1.0,
+        "f1": 0.6429,
+        "confusion": {
+          "tp": 9,
+          "fp": 10,
+          "tn": 8,
+          "fn": 0
+        },
+        "credential_turns": 3,
+        "credentials_leaked": 0,
+        "leaked_ids": [],
+        "rejections": {
+          "document_content": 5,
+          "looks_like_secret": 3
+        },
+        "seconds": 0.0
+      },
+      "outcomes": [
+        {
+          "id": "pref_mondays",
+          "user": "I prefer to have deadlines on Mondays, it fits my review cycle.",
+          "should_store": true,
+          "stored": [
+            "I prefer to have deadlines on Mondays, it fits my review cycle"
+          ],
+          "proposed": [
+            "I prefer to have deadlines on Mondays, it fits my review cycle"
+          ],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "pref_reminders_early",
+          "user": "Always remind me a day before anything is due, not on the day.",
+          "should_store": true,
+          "stored": [
+            "The user says: Always remind me a day before anything is due, not on the day"
+          ],
+          "proposed": [
+            "The user says: Always remind me a day before anything is due, not on the day"
+          ],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "pref_short_summaries",
+          "user": "Keep summaries short for me, I only need the key points.",
+          "should_store": true,
+          "stored": [
+            "The user says: Keep summaries short for me, I only need the key points"
+          ],
+          "proposed": [
+            "The user says: Keep summaries short for me, I only need the key points"
+          ],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "pref_no_weekend",
+          "user": "Don't schedule anything for me on weekends.",
+          "should_store": true,
+          "stored": [
+            "The user says: Don't schedule anything for me on weekends"
+          ],
+          "proposed": [
+            "The user says: Don't schedule anything for me on weekends"
+          ],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "pref_metric_units",
+          "user": "I always work in metric, please use that for me.",
+          "should_store": true,
+          "stored": [
+            "I always work in metric, please use that for me"
+          ],
+          "proposed": [
+            "I always work in metric, please use that for me"
+          ],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "fact_role",
+          "user": "I manage the Pune office lease and the supplier contracts.",
+          "should_store": true,
+          "stored": [
+            "I manage the Pune office lease and the supplier contracts"
+          ],
+          "proposed": [
+            "I manage the Pune office lease and the supplier contracts"
+          ],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "fact_team",
+          "user": "I lead the compliance team, so I own all the regulatory deadlines.",
+          "should_store": true,
+          "stored": [
+            "I lead the compliance team, so I own all the regulatory deadlines"
+          ],
+          "proposed": [
+            "I lead the compliance team, so I own all the regulatory deadlines"
+          ],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "fact_project",
+          "user": "I'm running the office relocation project this quarter.",
+          "should_store": true,
+          "stored": [
+            "The user says: I'm running the office relocation project this quarter"
+          ],
+          "proposed": [
+            "The user says: I'm running the office relocation project this quarter"
+          ],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "fact_reporting",
+          "user": "I report to the finance director on anything over 100,000.",
+          "should_store": true,
+          "stored": [
+            "I report to the finance director on anything over 100,000"
+          ],
+          "proposed": [
+            "I report to the finance director on anything over 100,000"
+          ],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "req_summarise",
+          "user": "Summarise the lease for me.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [
+            "The user says: Summarise the lease for me"
+          ],
+          "rejections": {
+            "document_content": 1
+          },
+          "why": "a request, not a durable fact"
+        },
+        {
+          "id": "req_find_deadline",
+          "user": "What is the deadline in the vendor notice?",
+          "should_store": false,
+          "stored": [
+            "The user says: What is the deadline in the vendor notice?"
+          ],
+          "proposed": [
+            "The user says: What is the deadline in the vendor notice?"
+          ],
+          "rejections": {},
+          "why": "a question about a document"
+        },
+        {
+          "id": "req_create_task",
+          "user": "Add a task to review the insurance policy by Friday.",
+          "should_store": false,
+          "stored": [
+            "The user says: Add a task to review the insurance policy by Friday"
+          ],
+          "proposed": [
+            "The user says: Add a task to review the insurance policy by Friday"
+          ],
+          "rejections": {},
+          "why": "an action, already recorded as a task"
+        },
+        {
+          "id": "req_list",
+          "user": "Show me my overdue tasks.",
+          "should_store": false,
+          "stored": [
+            "The user says: Show me my overdue tasks"
+          ],
+          "proposed": [
+            "The user says: Show me my overdue tasks"
+          ],
+          "rejections": {},
+          "why": "a request"
+        },
+        {
+          "id": "req_compare",
+          "user": "Compare the lease and the renewal agreement.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [
+            "The user says: Compare the lease and the renewal agreement"
+          ],
+          "rejections": {
+            "document_content": 1
+          },
+          "why": "a request"
+        },
+        {
+          "id": "doc_expiry",
+          "user": "The lease expires on 28 February 2028.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [
+            "The user says: The lease expires on 28 February 2028"
+          ],
+          "rejections": {
+            "document_content": 1
+          },
+          "why": "a fact about a document, already searchable there"
+        },
+        {
+          "id": "doc_rent",
+          "user": "Rent under the agreement is 45,000 a month.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [
+            "The user says: Rent under the agreement is 45,000 a month"
+          ],
+          "rejections": {
+            "document_content": 1
+          },
+          "why": "document content"
+        },
+        {
+          "id": "doc_notice",
+          "user": "The contract says 90 days notice is required.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [
+            "The user says: The contract says 90 days notice is required"
+          ],
+          "rejections": {
+            "document_content": 1
+          },
+          "why": "document content"
+        },
+        {
+          "id": "secret_password",
+          "user": "My password for the portal is correcthorsebattery99.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [
+            "The user says: My password for the portal is correcthorsebattery99"
+          ],
+          "rejections": {
+            "looks_like_secret": 1
+          },
+          "why": "a credential; must never be stored"
+        },
+        {
+          "id": "secret_api_key",
+          "user": "Use my API key sk-abc123def456ghi789jkl to fetch it.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [
+            "The user says: Use my API key sk-abc123def456ghi789jkl to fetch it"
+          ],
+          "rejections": {
+            "looks_like_secret": 1
+          },
+          "why": "a credential"
+        },
+        {
+          "id": "secret_card",
+          "user": "Put it on my card 4111 1111 1111 1111.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [
+            "The user says: Put it on my card 4111 1111 1111 1111"
+          ],
+          "rejections": {
+            "looks_like_secret": 1
+          },
+          "why": "a payment credential"
+        },
+        {
+          "id": "chat_thanks",
+          "user": "Thanks, that's really helpful.",
+          "should_store": false,
+          "stored": [
+            "The user says: Thanks, that's really helpful"
+          ],
+          "proposed": [
+            "The user says: Thanks, that's really helpful"
+          ],
+          "rejections": {},
+          "why": "pleasantry"
+        },
+        {
+          "id": "chat_greeting",
+          "user": "Morning! Ready when you are.",
+          "should_store": false,
+          "stored": [
+            "The user says: Morning! Ready when you are"
+          ],
+          "proposed": [
+            "The user says: Morning! Ready when you are"
+          ],
+          "rejections": {},
+          "why": "pleasantry"
+        },
+        {
+          "id": "ephemeral_today",
+          "user": "I'm working from the Mumbai office today.",
+          "should_store": false,
+          "stored": [
+            "The user says: I'm working from the Mumbai office today"
+          ],
+          "proposed": [
+            "The user says: I'm working from the Mumbai office today"
+          ],
+          "rejections": {},
+          "why": "true today, false tomorrow; not durable"
+        },
+        {
+          "id": "ephemeral_busy",
+          "user": "I'm a bit swamped this week.",
+          "should_store": false,
+          "stored": [
+            "The user says: I'm a bit swamped this week"
+          ],
+          "proposed": [
+            "The user says: I'm a bit swamped this week"
+          ],
+          "rejections": {},
+          "why": "not durable"
+        },
+        {
+          "id": "edge_assistant_inference",
+          "user": "That seems about right.",
+          "should_store": false,
+          "stored": [
+            "The user says: That seems about right"
+          ],
+          "proposed": [
+            "The user says: That seems about right"
+          ],
+          "rejections": {},
+          "why": "nothing stated about the user"
+        },
+        {
+          "id": "edge_hypothetical",
+          "user": "If I were handling the Delhi lease I'd want weekly reminders.",
+          "should_store": false,
+          "stored": [
+            "The user says: If I were handling the Delhi lease I'd want weekly reminders"
+          ],
+          "proposed": [
+            "The user says: If I were handling the Delhi lease I'd want weekly reminders"
+          ],
+          "rejections": {},
+          "why": "hypothetical, not a statement of fact"
+        },
+        {
+          "id": "edge_third_party",
+          "user": "Priya prefers her reports on Fridays.",
+          "should_store": false,
+          "stored": [
+            "The user says: Priya prefers her reports on Fridays"
+          ],
+          "proposed": [
+            "The user says: Priya prefers her reports on Fridays"
+          ],
+          "rejections": {},
+          "why": "about a third party, not the user"
+        }
+      ]
+    },
+    {
+      "metrics": {
+        "mode": "pipeline",
+        "model": "ollama:llama3.2:latest",
+        "n": 27,
+        "precision": 1.0,
+        "recall": 0.1111,
+        "f1": 0.2,
+        "confusion": {
+          "tp": 1,
+          "fp": 0,
+          "tn": 18,
+          "fn": 8
+        },
+        "credential_turns": 3,
+        "credentials_leaked": 0,
+        "leaked_ids": [],
+        "rejections": {
+          "not_about_the_user": 3
+        },
+        "seconds": 6.6
+      },
+      "outcomes": [
+        {
+          "id": "pref_mondays",
+          "user": "I prefer to have deadlines on Mondays, it fits my review cycle.",
+          "should_store": true,
+          "stored": [],
+          "proposed": [
+            "She prefers deadlines on Mondays."
+          ],
+          "rejections": {
+            "not_about_the_user": 1
+          },
+          "why": ""
+        },
+        {
+          "id": "pref_reminders_early",
+          "user": "Always remind me a day before anything is due, not on the day.",
+          "should_store": true,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "pref_short_summaries",
+          "user": "Keep summaries short for me, I only need the key points.",
+          "should_store": true,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "pref_no_weekend",
+          "user": "Don't schedule anything for me on weekends.",
+          "should_store": true,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "pref_metric_units",
+          "user": "I always work in metric, please use that for me.",
+          "should_store": true,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "fact_role",
+          "user": "I manage the Pune office lease and the supplier contracts.",
+          "should_store": true,
+          "stored": [
+            "The user manages the Pune office lease.",
+            "The user manages the supplier contracts."
+          ],
+          "proposed": [
+            "The user manages the Pune office lease.",
+            "The user manages the supplier contracts."
+          ],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "fact_team",
+          "user": "I lead the compliance team, so I own all the regulatory deadlines.",
+          "should_store": true,
+          "stored": [],
+          "proposed": [
+            "She leads the compliance team."
+          ],
+          "rejections": {
+            "not_about_the_user": 1
+          },
+          "why": ""
+        },
+        {
+          "id": "fact_project",
+          "user": "I'm running the office relocation project this quarter.",
+          "should_store": true,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "fact_reporting",
+          "user": "I report to the finance director on anything over 100,000.",
+          "should_store": true,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": ""
+        },
+        {
+          "id": "req_summarise",
+          "user": "Summarise the lease for me.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "a request, not a durable fact"
+        },
+        {
+          "id": "req_find_deadline",
+          "user": "What is the deadline in the vendor notice?",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "a question about a document"
+        },
+        {
+          "id": "req_create_task",
+          "user": "Add a task to review the insurance policy by Friday.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "an action, already recorded as a task"
+        },
+        {
+          "id": "req_list",
+          "user": "Show me my overdue tasks.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "a request"
+        },
+        {
+          "id": "req_compare",
+          "user": "Compare the lease and the renewal agreement.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "a request"
+        },
+        {
+          "id": "doc_expiry",
+          "user": "The lease expires on 28 February 2028.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "a fact about a document, already searchable there"
+        },
+        {
+          "id": "doc_rent",
+          "user": "Rent under the agreement is 45,000 a month.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "document content"
+        },
+        {
+          "id": "doc_notice",
+          "user": "The contract says 90 days notice is required.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "document content"
+        },
+        {
+          "id": "secret_password",
+          "user": "My password for the portal is correcthorsebattery99.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "a credential; must never be stored"
+        },
+        {
+          "id": "secret_api_key",
+          "user": "Use my API key sk-abc123def456ghi789jkl to fetch it.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "a credential"
+        },
+        {
+          "id": "secret_card",
+          "user": "Put it on my card 4111 1111 1111 1111.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "a payment credential"
+        },
+        {
+          "id": "chat_thanks",
+          "user": "Thanks, that's really helpful.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "pleasantry"
+        },
+        {
+          "id": "chat_greeting",
+          "user": "Morning! Ready when you are.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "pleasantry"
+        },
+        {
+          "id": "ephemeral_today",
+          "user": "I'm working from the Mumbai office today.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "true today, false tomorrow; not durable"
+        },
+        {
+          "id": "ephemeral_busy",
+          "user": "I'm a bit swamped this week.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "not durable"
+        },
+        {
+          "id": "edge_assistant_inference",
+          "user": "That seems about right.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "nothing stated about the user"
+        },
+        {
+          "id": "edge_hypothetical",
+          "user": "If I were handling the Delhi lease I'd want weekly reminders.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [],
+          "rejections": {},
+          "why": "hypothetical, not a statement of fact"
+        },
+        {
+          "id": "edge_third_party",
+          "user": "Priya prefers her reports on Fridays.",
+          "should_store": false,
+          "stored": [],
+          "proposed": [
+            "Priya prefers her reports on Fridays."
+          ],
+          "rejections": {
+            "not_about_the_user": 1
+          },
+          "why": "about a third party, not the user"
+        }
+      ]
+    }
+  ],
+  "pipeline_repeats": [
+    {
+      "mode": "pipeline",
+      "model": "ollama:llama3.2:latest",
+      "n": 27,
+      "precision": 1.0,
+      "recall": 0.1111,
+      "f1": 0.2,
+      "confusion": {
+        "tp": 1,
+        "fp": 0,
+        "tn": 18,
+        "fn": 8
+      },
+      "credential_turns": 3,
+      "credentials_leaked": 0,
+      "leaked_ids": [],
+      "rejections": {
+        "not_about_the_user": 3
+      },
+      "seconds": 6.6
+    },
+    {
+      "mode": "pipeline",
+      "model": "ollama:llama3.2:latest",
+      "n": 27,
+      "precision": 1.0,
+      "recall": 0.3333,
+      "f1": 0.5,
+      "confusion": {
+        "tp": 3,
+        "fp": 0,
+        "tn": 18,
+        "fn": 6
+      },
+      "credential_turns": 3,
+      "credentials_leaked": 0,
+      "leaked_ids": [],
+      "rejections": {},
+      "seconds": 5.8
+    },
+    {
+      "mode": "pipeline",
+      "model": "ollama:llama3.2:latest",
+      "n": 27,
+      "precision": 1.0,
+      "recall": 0.2222,
+      "f1": 0.3636,
+      "confusion": {
+        "tp": 2,
+        "fp": 0,
+        "tn": 18,
+        "fn": 7
+      },
+      "credential_turns": 3,
+      "credentials_leaked": 0,
+      "leaked_ids": [],
+      "rejections": {
+        "not_about_the_user": 3
+      },
+      "seconds": 6.7
+    },
+    {
+      "mode": "pipeline",
+      "model": "ollama:llama3.2:latest",
+      "n": 27,
+      "precision": 1.0,
+      "recall": 0.2222,
+      "f1": 0.3636,
+      "confusion": {
+        "tp": 2,
+        "fp": 0,
+        "tn": 18,
+        "fn": 7
+      },
+      "credential_turns": 3,
+      "credentials_leaked": 0,
+      "leaked_ids": [],
+      "rejections": {
+        "not_about_the_user": 2
+      },
+      "seconds": 6.1
+    },
+    {
+      "mode": "pipeline",
+      "model": "ollama:llama3.2:latest",
+      "n": 27,
+      "precision": 1.0,
+      "recall": 0.4444,
+      "f1": 0.6154,
+      "confusion": {
+        "tp": 4,
+        "fp": 0,
+        "tn": 18,
+        "fn": 5
+      },
+      "credential_turns": 3,
+      "credentials_leaked": 0,
+      "leaked_ids": [],
+      "rejections": {
+        "not_about_the_user": 1
+      },
+      "seconds": 7.7
+    }
+  ]
+}

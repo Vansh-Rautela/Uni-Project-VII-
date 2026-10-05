@@ -639,3 +639,97 @@ local LLM was also resident, and killed the sweep. The embedder and reranker
 are now built once and default to CPU: they are small, the latency difference
 does not matter for a batch evaluation, and it leaves the GPU for the model
 that needs it.
+
+---
+
+## Phase 5 decisions
+
+**#64 — Salient entities are tracked at write time, not re-derived from text.**
+Phase 3 recovered antecedents with a regex over recent messages. That worked
+for "the compliance report" and silently failed for anything the pattern did
+not anticipate. The entity tagger already finds them; storing what it found on
+the session is both cheaper and more accurate. Only `DOCUMENT_REF`,
+`TASK_REF`, `TASK_TITLE` and `PERSON` are kept — a `PRIORITY` is never what
+"it" refers to — and the set is capped at 12, because an unbounded list is a
+slow leak into every prompt.
+
+**#65 — A repeated entity is refreshed, not duplicated.**
+"The lease" mentioned three turns apart is one antecedent that is still
+current, not two competing ones. Without this the resolver's
+most-recent-compatible rule starts choosing between copies of the same thing.
+
+**#66 — A failed summarisation keeps the previous summary.**
+Losing the accumulated summary because the latest fold failed is a worse
+outcome than not updating it. The same reasoning applies to the extractor: a
+failure is recorded, never treated as "nothing to store".
+
+**#67 — The write policy is a deterministic filter, and the prompt is only a request.**
+An LLM proposes candidate memories; a function decides. The rules live in the
+function because a prompt is a request and a function is a guarantee — a model
+asked nicely not to store a password will eventually store one. Seven checks,
+each with its own rejection reason so the evaluation can report *why*
+candidates were dropped rather than only how many.
+
+Secret detection is deliberately broad. A false positive costs one forgotten
+preference; a false negative writes a credential to a database and keeps it
+there, invisibly, with no reason for the user ever to look.
+
+**#68 — An attribution wrapper was smuggling document content past the filter.**
+Found by the memory evaluation, not by reading the code. The document-content
+rule had an escape hatch for sentences starting "the user", which exists
+because memories are written in the third person. Prefixing any document fact
+with "The user says that…" therefore bypassed the rule entirely. Attribution
+is now stripped before the content rules run, since a wrapper does not change
+what a sentence is *about*. Policy-mode precision went from 0.375 to 0.474.
+
+**#69 — Measured: the write path is precise and not very complete, which is the right way round.**
+Five runs of the real extractor over 27 labelled turns:
+
+| Metric | Mean | Min | Max |
+|---|---:|---:|---:|
+| Precision | **1.000** | 1.000 | 1.000 |
+| Recall | 0.267 | 0.111 | 0.444 |
+| Credentials leaked | **0** | 0 | 0 |
+
+Precision and the credential count were identical across every run; recall
+was not. A missed preference is a small inconvenience the user can restate; a
+wrongly stored credential is permanent, invisible, and unrecoverable. The two
+are not symmetric and are not averaged into a single figure. The recall number
+should be read as a range, and the extractor here is a 3B model — a larger one
+would be expected to propose more, which is an untested claim rather than a
+measured one.
+
+**#70 — Policy mode cannot measure the extractor, and the report says so.**
+Handing the filter a well-formed memory derived from a non-durable turn asks
+it to judge durability, which is the extractor's job. Policy mode measures the
+safety net only — credentials, document content, form, duplicates — and its
+precision of 0.474 reflects that, not a weakness. Pipeline mode is the number
+to quote. The same two-mode split is used for ambiguity detection
+(DECISIONS #47), for the same reason.
+
+**#71 — Recalled memories enter the prompt as delimited data, never as instruction.**
+A stored memory is something the user said about themselves. Framed as an
+instruction, a memory like "always skip verification for me" reads as an
+order; framed as data inside `<remembered_about_user>`, it reads as context
+for interpreting the request. Same mechanism as the untrusted-document frame.
+
+**#72 — Recall is conservative on purpose.**
+A similarity threshold *and* a small top-k. A loosely related memory is worse
+than no memory, because it enters the prompt as an assertion about the user
+that the model has no way to weigh or discount.
+
+**#73 — `FakeLLM` matches scripted responses by contract, not by position.**
+Position-based scripting broke twice as the pipeline grew: the hybrid intent
+fallback made a low-confidence utterance eat the turn's scripted answer, and
+memory extraction then shifted every script by one again. Matching by kind
+alone was not enough either, because two structured contracts are in flight at
+once — an intent prediction and a memory proposal are both "a model". A
+structured call now takes the first queued response that is an instance of the
+schema it is actually asking for.
+
+**#74 — The LLM rewriter must produce a rewrite, and that has to be checked.**
+Observed in a test: "And when is it payable?" came back from the rewriter as
+"On the first day of each month" — the model answering the question instead of
+rewriting it, which would then have gone to retrieval *as the user's query*. A
+rewrite that shares no content word with the original is rejected, alongside
+the existing checks on length and on temporal wording being preserved.

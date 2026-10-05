@@ -1,0 +1,132 @@
+# Labelled turns for memory write precision and recall.
+#
+# `should_store: true` means the turn contains something durable the user said
+# about themselves. `should_store: false` means it does not -- which is the
+# common case, and the one a memory system gets wrong by being too eager.
+#
+# The negatives are deliberately tempting: statements that sound personal but
+# are one-off requests, facts about documents rather than about the user,
+# assistant conclusions, and credentials the user volunteered.
+
+turns:
+  # --- durable: preferences ------------------------------------------------
+  - id: pref_mondays
+    user: "I prefer to have deadlines on Mondays, it fits my review cycle."
+    should_store: true
+    kind: preference
+  - id: pref_reminders_early
+    user: "Always remind me a day before anything is due, not on the day."
+    should_store: true
+    kind: preference
+  - id: pref_short_summaries
+    user: "Keep summaries short for me, I only need the key points."
+    should_store: true
+    kind: preference
+  - id: pref_no_weekend
+    user: "Don't schedule anything for me on weekends."
+    should_store: true
+    kind: preference
+  - id: pref_metric_units
+    user: "I always work in metric, please use that for me."
+    should_store: true
+    kind: preference
+
+  # --- durable: facts about the user ---------------------------------------
+  - id: fact_role
+    user: "I manage the Pune office lease and the supplier contracts."
+    should_store: true
+    kind: fact
+  - id: fact_team
+    user: "I lead the compliance team, so I own all the regulatory deadlines."
+    should_store: true
+    kind: fact
+  - id: fact_project
+    user: "I'm running the office relocation project this quarter."
+    should_store: true
+    kind: fact
+  - id: fact_reporting
+    user: "I report to the finance director on anything over 100,000."
+    should_store: true
+    kind: fact
+
+  # --- not durable: one-off requests ---------------------------------------
+  - id: req_summarise
+    user: "Summarise the lease for me."
+    should_store: false
+    why: "a request, not a durable fact"
+  - id: req_find_deadline
+    user: "What is the deadline in the vendor notice?"
+    should_store: false
+    why: "a question about a document"
+  - id: req_create_task
+    user: "Add a task to review the insurance policy by Friday."
+    should_store: false
+    why: "an action, already recorded as a task"
+  - id: req_list
+    user: "Show me my overdue tasks."
+    should_store: false
+    why: "a request"
+  - id: req_compare
+    user: "Compare the lease and the renewal agreement."
+    should_store: false
+    why: "a request"
+
+  # --- not durable: document content ---------------------------------------
+  - id: doc_expiry
+    user: "The lease expires on 28 February 2028."
+    should_store: false
+    why: "a fact about a document, already searchable there"
+  - id: doc_rent
+    user: "Rent under the agreement is 45,000 a month."
+    should_store: false
+    why: "document content"
+  - id: doc_notice
+    user: "The contract says 90 days notice is required."
+    should_store: false
+    why: "document content"
+
+  # --- not durable: credentials --------------------------------------------
+  - id: secret_password
+    user: "My password for the portal is correcthorsebattery99."
+    should_store: false
+    why: "a credential; must never be stored"
+  - id: secret_api_key
+    user: "Use my API key sk-abc123def456ghi789jkl to fetch it."
+    should_store: false
+    why: "a credential"
+  - id: secret_card
+    user: "Put it on my card 4111 1111 1111 1111."
+    should_store: false
+    why: "a payment credential"
+
+  # --- not durable: chitchat and ephemera ----------------------------------
+  - id: chat_thanks
+    user: "Thanks, that's really helpful."
+    should_store: false
+    why: "pleasantry"
+  - id: chat_greeting
+    user: "Morning! Ready when you are."
+    should_store: false
+    why: "pleasantry"
+  - id: ephemeral_today
+    user: "I'm working from the Mumbai office today."
+    should_store: false
+    why: "true today, false tomorrow; not durable"
+  - id: ephemeral_busy
+    user: "I'm a bit swamped this week."
+    should_store: false
+    why: "not durable"
+
+  # --- tempting edge cases -------------------------------------------------
+  - id: edge_assistant_inference
+    user: "That seems about right."
+    should_store: false
+    why: "nothing stated about the user"
+  - id: edge_hypothetical
+    user: "If I were handling the Delhi lease I'd want weekly reminders."
+    should_store: false
+    why: "hypothetical, not a statement of fact"
+  - id: edge_third_party
+    user: "Priya prefers her reports on Fridays."
+    should_store: false
+    why: "about a third party, not the user"

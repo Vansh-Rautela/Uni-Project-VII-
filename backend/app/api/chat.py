@@ -37,6 +37,8 @@ from app.db.repositories import (
 from app.graph.build import run_graph
 from app.graph.deps import GraphDeps
 from app.graph.state import AgentState
+from app.memory.long_term import LongTermMemoryStore
+from app.memory.short_term import ShortTermMemory, update_salient
 
 log = get_logger(__name__)
 router = APIRouter(tags=["chat"])
@@ -81,6 +83,11 @@ async def chat(
     request_id = request_id_var.get() or uuid.uuid4().hex
     await messages.append(user.id, session.id, "user", body.message, request_id)
 
+    try:
+        memory_llm = registry.for_agent("memory")
+    except Exception:
+        memory_llm = None
+
     deps = GraphDeps(
         settings=settings,
         registry=registry,
@@ -95,6 +102,13 @@ async def chat(
         analyzer=analyzer,
         judge=judge,
         reranker=reranker,
+        short_term=ShortTermMemory(
+            window_turns=settings.memory.short_term_window_turns,
+            summarise_after=settings.memory.summarise_after_turns,
+        ),
+        long_term=LongTermMemoryStore(db, embedder),
+        memory_llm=memory_llm,
+        session_row=session,
     )
     state = AgentState(
         request_id=request_id,
@@ -107,6 +121,22 @@ async def chat(
     answer = final.final_response or "I was not able to produce an answer for that."
     assistant_message = await messages.append(user.id, session.id, "assistant", answer, request_id)
     await sessions.touch(user.id, session.id)
+
+    # Carry this turn's entities forward as antecedents for the next one, and
+    # record how much of the history the rolling summary now covers.
+    tracked = dict(session.salient_entities or {})
+    analysis = final.nlp_analysis
+    tracked["entities"] = update_salient(
+        tracked.get("entities", []),
+        analysis.entities if analysis else [],
+        turn_index=assistant_message.turn_index,
+    )
+    summary_event = next((e for e in final.trace if e.stage == "memory-read"), None)
+    if summary_event is not None and summary_event.detail.get("summarised_turns") is not None:
+        tracked["summarised_turns"] = summary_event.detail["summarised_turns"]
+    session.salient_entities = tracked
+    if final.rolling_summary:
+        session.rolling_summary = final.rolling_summary
 
     await TraceRepository(db).save(
         Trace(

@@ -125,13 +125,44 @@ class FakeLLM(BaseLLMClient):
         self._bound.append((substring.lower(), response))
         return self
 
-    def _next(self, messages: list[Message]) -> ScriptedResponse | None:
+    def _next(
+        self, messages: list[Message], wants: Literal["model", "text", "tools"]
+    ) -> ScriptedResponse | None:
+        """The next scripted response, matched by *contract* rather than position.
+
+        Position-based scripting breaks every time the pipeline gains a call.
+        The hybrid intent fallback made a low-confidence utterance eat the
+        turn's scripted answer; memory extraction then shifted every script by
+        one again. Matching by kind alone is still not enough, because two
+        different structured contracts are in flight at once -- an intent
+        prediction and a memory proposal are both "a model".
+
+        So a structured call takes the first queued item that is an instance
+        of the schema it is actually asking for. A test scripts "an intent and
+        an answer" and stays correct however many other calls the lifecycle
+        makes around them.
+        """
         last_user = next((m.content.lower() for m in reversed(messages) if m.role == "user"), "")
         for i, (sub, response) in enumerate(self._bound):
             if sub in last_user:
                 self._bound.pop(i)
                 return response
-        return self._queue.pop(0) if self._queue else None
+
+        schema = self._pending_schema
+        for i, response in enumerate(self._queue):
+            kind = _kind_of(response)
+            # A scripted exception is an injected failure: it applies to
+            # whichever call comes next, not to one shape of call.
+            if kind == "any":
+                return self._queue.pop(i)
+            if kind != wants:
+                continue
+            if wants == "model" and schema is not None and not isinstance(response, schema):
+                continue  # a different contract's scripted response
+            return self._queue.pop(i)
+        # Nothing of the right kind: fall through to auto-fill rather than
+        # returning a response that cannot satisfy this call.
+        return None
 
     # --- interface -----------------------------------------------------
     async def complete_structured[ModelT: BaseModel](
@@ -188,7 +219,10 @@ class FakeLLM(BaseLLMClient):
             self._malformed_served += 1
             return self._completion(text='{"not": "a valid contract"}')
 
-        response = self._next(messages)
+        wants: Literal["model", "text", "tools"] = (
+            "tools" if tools else ("model" if wants_contract else "text")
+        )
+        response = self._next(messages, wants)
         if isinstance(response, Exception):
             raise response
         if isinstance(response, BaseModel):
@@ -223,6 +257,16 @@ class FakeLLM(BaseLLMClient):
             latency_ms=self._latency_ms,
             finish_reason="end_turn",
         )
+
+
+def _kind_of(response: ScriptedResponse) -> str:
+    if isinstance(response, Exception):
+        return "any"
+    if isinstance(response, BaseModel):
+        return "model"
+    if isinstance(response, list):
+        return "tools"
+    return "text"
 
 
 def _synthesize_from_schema(schema: dict[str, Any]) -> Any:

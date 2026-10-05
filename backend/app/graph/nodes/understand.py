@@ -24,68 +24,22 @@ from app.agents.contracts import NLPAnalysis
 from app.graph.deps import GraphDeps
 from app.graph.state import AgentState, NodeFn, TraceEvent
 from app.nlp.reference import SalientEntity
-from app.nlp.schema_bridge import Entity
-
-#: Entity labels worth keeping as antecedents for a later turn.
-ANTECEDENT_LABELS = (
-    Entity.DOCUMENT_REF.value,
-    Entity.TASK_REF.value,
-    Entity.TASK_TITLE.value,
-)
 
 
-def salient_from_history(history: list[dict[str, str]]) -> list[SalientEntity]:
-    """Antecedents carried forward from earlier turns.
+def salient_from_state(state: AgentState) -> list[SalientEntity]:
+    """Antecedents tracked at write time, not re-derived from text.
 
-    Phase 5 replaces this with tracked salient entities persisted on the
-    session. Until then they are recovered from the text of recent user turns,
-    which is enough for the common "it"/"that" case.
+    Phase 3 recovered these with a regex over recent messages. That worked for
+    "the compliance report" and failed for anything the pattern did not
+    anticipate; tracking them when the tagger finds them is both cheaper and
+    more accurate.
     """
-    from app.nlp.reference import REFERRING
-
-    salient: list[SalientEntity] = []
-    for index, turn in enumerate(history):
-        if turn.get("role") != "user":
-            continue
-        content = turn.get("content", "")
-        for phrase in _noun_phrases(content):
-            if phrase.lower() in REFERRING:
-                continue
-            label = (
-                Entity.DOCUMENT_REF.value
-                if any(
-                    word in phrase.lower()
-                    for word in (
-                        "document",
-                        "lease",
-                        "contract",
-                        "report",
-                        "notice",
-                        "invoice",
-                        "agreement",
-                        "policy",
-                        "nda",
-                        "file",
-                        ".pdf",
-                        ".docx",
-                        ".md",
-                    )
-                )
-                else Entity.TASK_REF.value
-            )
-            salient.append(SalientEntity(label=label, text=phrase, turn_index=index))
-    return salient
-
-
-def _noun_phrases(text: str) -> list[str]:
-    """ "the compliance report" and "lease.pdf" -- a deliberately small net."""
-    import re
-
-    found = [
-        m.group().strip() for m in re.finditer(r"\bthe\s+[\w-]+(?:\s+[\w-]+){0,2}", text, re.I)
+    return [
+        SalientEntity(
+            label=row["label"], text=row["text"], turn_index=int(row.get("turn_index", 0))
+        )
+        for row in state.salient_entities
     ]
-    found += [m.group() for m in re.finditer(r"\b[\w-]+\.(?:pdf|docx|md|txt)\b", text, re.I)]
-    return found
 
 
 def make_understand(deps: GraphDeps) -> NodeFn:
@@ -110,7 +64,7 @@ def make_understand(deps: GraphDeps) -> NodeFn:
             state.raw_input,
             now=datetime.now(UTC),
             history=state.short_term_context,
-            salient=salient_from_history(state.short_term_context),
+            salient=salient_from_state(state),
             timezone=deps.settings.nlp.default_timezone,
         )
         analysis = outcome.analysis

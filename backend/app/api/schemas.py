@@ -115,3 +115,7 @@ class MemoryResponse(BaseModel):
     mem_type: str
     confidence: float
     created_at: datetime
+    #: Provenance. "Why do you think that?" has to be answerable.
+    source_session_id: uuid.UUID | None = None
+    source_message_id: uuid.UUID | None = None
+    last_used_at: datetime | None = None

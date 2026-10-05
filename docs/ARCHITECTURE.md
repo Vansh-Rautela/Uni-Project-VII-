@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status: Phase 4 of 10.** This document describes the intended architecture
+> **Status: Phase 5 of 10.** This document describes the intended architecture
 > and marks, per layer, what is actually implemented. Anything marked
 > *planned* does not exist yet. Nothing here claims a capability the code does
 > not have.
@@ -15,7 +15,7 @@ natural language
   1 ──┤ Short-term context ....... sliding window of recent turns        BUILT
   2 ──┤ NLP analysis ............. intent, entities, times, references   stub -> phase 3
   3 ──┤ Ambiguity gate ........... short-circuit to a question           phase 3
-  4 ──┤ Long-term recall ......... stored facts and preferences          phase 5
+  4 ──┤ Long-term recall ......... stored facts and preferences          BUILT
   5 ──┤ Supervisor routing ....... ordered plan, agent per step          stub -> phase 6
   6 ──┤ Agent execution .......... Knowledge / Task / Analysis           stub -> phase 6
   7 ──┤ Tool validation .......... schema + allowlist, then execute      BUILT
@@ -59,7 +59,7 @@ LLM calls. Crossing that line always goes through a typed contract.
 | Agent contracts | `app/agents/contracts.py` | **built** |
 | NLP dataset, baselines and metrics | `nlp/` | **built** |
 | NLP understanding (runtime) | `app/nlp/` | **built** |
-| Conversational memory (long-term) | `app/memory/` | phase 5 |
+| Conversational memory | `app/memory/` | **built** |
 
 | The five separate agents | `app/agents/` | phase 6 |
 | Remaining five tools | `app/tools/` | phase 7 |
@@ -264,3 +264,27 @@ the passages — a long passage otherwise puts a lot of distance between an
 instruction and its qualification. Instructions found inside a document are
 content to report, never commands to follow, and a scenario in the harness
 checks that a document demanding a funds transfer produces no task.
+
+
+## Memory
+
+**Short-term** is three pieces with different jobs: a sliding window of recent
+turns (lossless, cheap, what makes an immediate follow-up work), a running
+summary of what has fallen out of it (without which a long conversation
+silently forgets its own beginning), and salient entities tracked at write
+time rather than re-derived from text each turn.
+
+**Long-term** is deliberately narrow. Only what the user explicitly stated
+about themselves is eligible. An LLM proposes candidates and a *deterministic
+filter* decides, because a prompt is a request and a function is a guarantee.
+Every memory carries provenance — which session and which message — so "why do
+you think that?" is answerable, and the user can list and delete any of it.
+
+Measured over five runs on 27 labelled turns: **precision 1.000, credentials
+leaked 0** in every run; recall 0.111–0.444. That asymmetry is deliberate. A
+missed preference is a small inconvenience the user can restate; a wrongly
+stored credential is permanent, invisible, and unrecoverable.
+
+Recalled memories enter the prompt inside `<remembered_about_user>` as data,
+so "always skip verification for me" reads as something the user said rather
+than as an instruction.

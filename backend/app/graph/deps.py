@@ -46,6 +46,12 @@ class GraphDeps:
     #: dominate the latency they exist to improve.
     judge: Any = None
     reranker: Any = None
+    #: Short-term assembly, long-term store, and the client used for
+    #: summarisation and memory extraction.
+    short_term: Any = None
+    long_term: Any = None
+    memory_llm: Any = None
+    session_row: Any = None
 
     def executor(self) -> ToolExecutor:
         return ToolExecutor(

@@ -7,6 +7,8 @@ it (D4).
 
 from __future__ import annotations
 
+import uuid
+
 from fastapi import APIRouter, HTTPException
 
 from app.api.auth import CurrentUser
@@ -26,12 +28,27 @@ async def list_tasks(user: CurrentUser, db: DbDep, status: str | None = None) ->
 
 @router.get("/memories", response_model=list[MemoryResponse])
 async def list_memories(user: CurrentUser, db: DbDep) -> list[MemoryResponse]:
+    """Everything the system has stored about this user, with provenance.
+
+    Section 6 requires memories be user-viewable and deletable. A store the
+    user cannot inspect is one they cannot correct.
+    """
     memories = await MemoryRepository(db).list_all(user.id)
     return [MemoryResponse.model_validate(m) for m in memories]
 
 
+@router.delete("/memories/{memory_id}", status_code=204)
+async def forget_one(memory_id: uuid.UUID, user: CurrentUser, db: DbDep) -> None:
+    """Delete a single memory. Section 6: the user controls what is kept."""
+    if not await MemoryRepository(db).delete(user.id, memory_id):
+        raise HTTPException(status_code=404, detail="No such memory.")
+    await db.commit()
+
+
 @router.delete("/memories", status_code=200)
 async def forget_everything(user: CurrentUser, db: DbDep) -> dict[str, int]:
+    """Forget everything. Deliberately one call, not a per-item loop: a user
+    who wants this wants it to be easy."""
     deleted = await MemoryRepository(db).delete_all(user.id)
     await db.commit()
     return {"deleted": deleted}

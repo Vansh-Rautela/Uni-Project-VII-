@@ -64,6 +64,10 @@ class AgentState(BaseModel):
     # understanding
     nlp_analysis: NLPAnalysis | None = None
     short_term_context: list[dict[str, str]] = Field(default_factory=list)
+    rolling_summary: str | None = None
+    #: Antecedents carried from earlier turns, tracked at write time rather
+    #: than re-derived from text each turn.
+    salient_entities: list[dict[str, Any]] = Field(default_factory=list)
     retrieved_long_term_memories: list[str] = Field(default_factory=list)
 
     # planning

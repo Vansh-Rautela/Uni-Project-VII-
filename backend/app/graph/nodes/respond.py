@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from app.agents.contracts import Citation
@@ -99,18 +100,87 @@ def _render_sources(citations: list[Citation]) -> str:
 
 
 def make_persist(deps: GraphDeps) -> NodeFn:
-    async def persist(state: AgentState) -> dict[str, Any]:  # noqa: ARG001
-        note = (
-            "memory write policy arrives in phase 5"
-            if deps.settings.ablation.long_term_memory
-            else "long-term memory disabled (ablation)"
+    """Stage 10: the memory write policy.
+
+    An LLM proposes candidate memories; a deterministic filter decides which
+    are stored. The filter is where the rules live, because a prompt is a
+    request and a function is a guarantee -- a model asked nicely not to store
+    a password will eventually store one.
+
+    Every rejection is recorded with its reason, so the evaluation can report
+    *why* candidates were dropped rather than only how many.
+    """
+
+    async def persist(state: AgentState) -> dict[str, Any]:
+        if not deps.settings.ablation.long_term_memory:
+            return {
+                "trace": [
+                    TraceEvent(
+                        stage="persist",
+                        status="skipped",
+                        summary="long-term memory disabled (ablation)",
+                    )
+                ]
+            }
+        if deps.long_term is None or deps.memory_llm is None:
+            return {
+                "trace": [
+                    TraceEvent(
+                        stage="persist",
+                        status="stub",
+                        summary="trace written by the chat endpoint; no memory store",
+                    )
+                ]
+            }
+
+        from app.memory.write_policy import apply_policy, propose
+
+        started = time.perf_counter()
+        candidates = await propose(deps.memory_llm, state.raw_input, state.final_response)
+        if not candidates:
+            return {
+                "trace": [
+                    TraceEvent(
+                        stage="persist",
+                        status="ok",
+                        summary="nothing durable to remember from this turn",
+                        latency_ms=(time.perf_counter() - started) * 1000,
+                    )
+                ]
+            }
+
+        existing = await deps.long_term.existing_contents(deps.user_id)
+        outcome = apply_policy(candidates, existing=existing, from_user_turn=True)
+        written = await deps.long_term.write(
+            deps.user_id,
+            outcome.accepted,
+            session_id=state.session_id,
         )
         return {
             "trace": [
                 TraceEvent(
                     stage="persist",
-                    status="stub",
-                    summary=f"trace is written by the chat endpoint; {note}",
+                    status="ok",
+                    summary=(
+                        f"{len(candidates)} candidate(s) proposed, "
+                        f"{len(written)} stored"
+                        + (f", rejected: {outcome.rejections}" if outcome.rejections else "")
+                    ),
+                    latency_ms=(time.perf_counter() - started) * 1000,
+                    detail={
+                        "proposed": [c.model_dump() for c in candidates],
+                        "stored": [c.content for c in outcome.accepted],
+                        "rejections": outcome.rejections,
+                        "decisions": [
+                            {
+                                "content": d.candidate.content,
+                                "accepted": d.accepted,
+                                "rejection": d.rejection.value if d.rejection else None,
+                                "detail": d.detail,
+                            }
+                            for d in outcome.decisions
+                        ],
+                    },
                 )
             ]
         }

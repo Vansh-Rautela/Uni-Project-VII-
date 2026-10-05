@@ -41,24 +41,66 @@ def make_assemble_memory(deps: GraphDeps) -> NodeFn:
                 ],
             }
 
-        window = deps.settings.memory.short_term_window_turns
-        history = await deps.messages.recent(deps.user_id, state.session_id, limit=window)
-        # The current turn is persisted before the graph runs, so drop it.
-        context = [
-            {"role": m.role, "content": m.content}
-            for m in history
-            if not (m.role == "user" and m.content == state.raw_input)
-        ]
+        memory = deps.settings.memory
+        # Fetch beyond the window so there is something to summarise: the
+        # summary exists for the turns that have fallen out of it.
+        history = await deps.messages.recent(
+            deps.user_id, state.session_id, limit=memory.short_term_window_turns * 6
+        )
 
+        if deps.short_term is None:
+            context = [
+                {"role": m.role, "content": m.content}
+                for m in history[-memory.short_term_window_turns :]
+                if not (m.role == "user" and m.content == state.raw_input)
+            ]
+            return {
+                "short_term_context": context,
+                "trace": [
+                    TraceEvent(
+                        stage="memory-read",
+                        status="stub",
+                        summary=f"{len(context)} turn(s); no summariser configured",
+                        latency_ms=(time.perf_counter() - started) * 1000,
+                    )
+                ],
+            }
+
+        assembled = await deps.short_term.assemble(
+            session=deps.session_row,
+            history=history,
+            current_input=state.raw_input,
+            summariser=deps.memory_llm,
+        )
+        salient = (
+            (deps.session_row.salient_entities or {}).get("entities", [])
+            if deps.session_row
+            else []
+        )
+        summary_note = (
+            f", summary covers {assembled.summarised_turns} earlier turn(s)"
+            if assembled.summary
+            else ""
+        )
         return {
-            "short_term_context": context,
+            "short_term_context": assembled.turns,
+            "rolling_summary": assembled.summary,
+            "salient_entities": salient,
             "trace": [
                 TraceEvent(
                     stage="memory-read",
                     status="ok",
-                    summary=f"{len(context)} prior turn(s) loaded into the window",
-                    latency_ms=(time.perf_counter() - started) * 1000,
-                    detail={"window_turns": window},
+                    summary=(
+                        f"{len(assembled.turns)} turn(s) in window, "
+                        f"{len(salient)} salient entit(ies){summary_note}"
+                    ),
+                    latency_ms=assembled.latency_ms,
+                    detail={
+                        "window_turns": memory.short_term_window_turns,
+                        "summary": assembled.summary,
+                        "summarised_turns": assembled.summarised_turns,
+                        "salient": salient,
+                    },
                 )
             ],
         }
