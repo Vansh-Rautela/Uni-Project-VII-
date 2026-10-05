@@ -589,13 +589,24 @@ the corpus and asking about something it does not contain:
 | Configuration | Unsupported-answer rate | Answered when supported |
 |---|---:|---:|
 | Any configuration without the judge | **1.000** | 1.000 |
-| + LLM sufficiency judge | **0.000** | 0.914 |
+| + LLM sufficiency judge | **0.000** | 0.800 |
 
 The similarity threshold alone answers *every* such question. Adding the judge
-rejects all of them, at the cost of wrongly declining 3 of 35 answerable
-questions and about 1.4 s of latency. Both columns have to be read together: a
+rejects all of them, at the cost of wrongly declining 7 of 35 answerable
+questions and about 2 s of latency. Both columns have to be read together: a
 system that declines everything also scores 0.000 on unsupported answers and
 is useless.
+
+**The judge is not deterministic, and the false-decline rate moves.** Two runs
+of the same configuration against the same corpus gave answered-when-supported
+of **0.914** and **0.800** — seven questions' difference out of 35. The
+unsupported-answer rate was 0.000 in both. So the safety property is stable
+and the cost of it is not, which is the honest way round but still means the
+false-decline figure should be read as "roughly one in six", not as 0.800.
+The judge here is llama3.2 (3B), chosen because it is what fits alongside
+everything else on this machine; a larger judge would be expected to decline
+fewer answerable questions, and that is an untested claim rather than a
+measured one.
 
 **#61 — Chunk size and hybrid search did not help; reranking did, a little.**
 Reported because the specification asks for cases where a component did *not*

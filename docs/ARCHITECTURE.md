@@ -253,7 +253,9 @@ with no model call), and an LLM judge runs only on what clears it. The judge
 may turn *sufficient* into *insufficient* and never the reverse, so an
 agreeable model cannot talk the system into answering without evidence. On
 this corpus that takes the unsupported-answer rate from **1.000 to 0.000**,
-costing 3 false declines out of 35 answerable questions.
+costing roughly one false decline in six answerable questions (0.800–0.914
+answered-when-supported across two runs; the judge is a 3B model and is not
+deterministic).
 
 ### Prompt-injection hygiene
 

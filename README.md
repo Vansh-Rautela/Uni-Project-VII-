@@ -18,7 +18,8 @@ multi-step scenarios rather than in isolation.
 > PDF, DOCX, TXT and Markdown ingestion with real page numbers; hybrid search
 > and cross-encoder reranking behind config flags; and a two-signal
 > sufficiency decision that takes the unsupported-answer rate from 1.000 to
-> 0.000 on deliberately on-topic unanswerable questions.
+> 0.000 on deliberately on-topic unanswerable questions, at the cost of
+> declining roughly one answerable question in six.
 > The NLP layer is real: a fine-tuned DistilBERT intent classifier and entity
 > tagger, a hybrid LLM fallback, deterministic temporal normalisation, rule and
 > LLM reference resolution, and an ambiguity detector that short-circuits the
