@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from typing import Any
 
 from app.core.config import Settings
 from app.core.embedder import BaseEmbedder
@@ -40,6 +41,11 @@ class GraphDeps:
     #: artifacts per request would dominate the latency the layer exists to
     #: keep low.
     analyzer: NLPAnalyzer | None = None
+    #: The sufficiency judge and the reranker are process-wide singletons for
+    #: the same reason the NLP models are: loading them per request would
+    #: dominate the latency they exist to improve.
+    judge: Any = None
+    reranker: Any = None
 
     def executor(self) -> ToolExecutor:
         return ToolExecutor(
@@ -51,4 +57,6 @@ class GraphDeps:
             audit=self.audit,
             embedder=self.embedder,
             settings=self.settings,
+            judge=self.judge,
+            reranker=self.reranker,
         )

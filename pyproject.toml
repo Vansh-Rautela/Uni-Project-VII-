@@ -62,6 +62,8 @@ dev = [
     "mypy>=1.13",
     "types-pyyaml",
     "types-dateparser",
+    # Generates the PDF fixtures; test-only.
+    "reportlab>=4.2",
 ]
 
 [tool.uv]

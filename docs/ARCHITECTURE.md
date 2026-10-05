@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status: Phase 3 of 10.** This document describes the intended architecture
+> **Status: Phase 4 of 10.** This document describes the intended architecture
 > and marks, per layer, what is actually implemented. Anything marked
 > *planned* does not exist yet. Nothing here claims a capability the code does
 > not have.
@@ -53,14 +53,14 @@ LLM calls. Crossing that line always goes through a typed contract.
 | Auth and per-user scoping | `app/core/security.py`, `app/api/auth.py` | **built** |
 | Repositories (isolation boundary) | `app/db/repositories.py` | **built** |
 | Tool layer: schemas, allowlists, executor, audit | `app/tools/` | **built** (2 of 7 tools) |
-| RAG: extraction, chunking, retrieval, sufficiency | `app/rag/` | **built** (.txt/.md) |
+| RAG: extraction, chunking, retrieval, sufficiency | `app/rag/` | **built** (txt/md/pdf/docx) |
 | Graph wiring and the ten stages | `app/graph/` | **built** |
 | Evaluation harness | `eval/` | **built** |
 | Agent contracts | `app/agents/contracts.py` | **built** |
 | NLP dataset, baselines and metrics | `nlp/` | **built** |
 | NLP understanding (runtime) | `app/nlp/` | **built** |
 | Conversational memory (long-term) | `app/memory/` | phase 5 |
-| PDF/DOCX ingestion, rerank, hybrid search | `app/rag/` | phase 4 |
+
 | The five separate agents | `app/agents/` | phase 6 |
 | Remaining five tools | `app/tools/` | phase 7 |
 | Verification | `app/verification/` | phase 8 |
@@ -219,3 +219,46 @@ Fine-tuning beats TF-IDF on **5 of 5 seeds** (+0.124 mean). It beats the
 keyword baseline on only **3 of 5** (+0.042 mean, range −0.013 to +0.142), so
 that comparison is **not** established on this data. The evaluation report
 says so rather than quoting the seed that happens to favour it.
+
+
+## Retrieval
+
+Four stages, each switchable by config so each can be ablated.
+
+| Stage | What it does | Measured effect |
+|---|---|---|
+| Vector | pgvector cosine over chunk embeddings | the baseline |
+| Lexical | Postgres full-text, fused by reciprocal rank | none on this question set |
+| Rerank | cross-encoder reads query and passage together | Hit@1 0.829 → 0.857, ~18× latency |
+| Sufficiency | similarity floor, then an LLM judge | unsupported answers 1.000 → 0.000 |
+
+**Fusion is by rank, not score.** Cosine similarity sits near 0.3–0.9;
+`ts_rank_cd` is unbounded and usually under 0.1. Blending the raw numbers
+means the larger scale wins and the weight only compensates for units.
+
+**The similarity floor always reads the semantic score**, never a fused or
+reranked one — those are on different scales, and comparing against the wrong
+one would silently disable the hallucination control the moment hybrid search
+was switched on.
+
+### Why sufficiency needs two signals
+
+A similarity threshold separates answerable from *topically unrelated*
+questions by +0.194. It separates answerable from *on-document but
+unanswerable* questions by **+0.007**, which is nothing: similarity is driven
+by the document reference, not by whether the answer is present.
+
+So the floor runs first (cheap, deterministic, rejects off-topic questions
+with no model call), and an LLM judge runs only on what clears it. The judge
+may turn *sufficient* into *insufficient* and never the reverse, so an
+agreeable model cannot talk the system into answering without evidence. On
+this corpus that takes the unsupported-answer rate from **1.000 to 0.000**,
+costing 3 false declines out of 35 answerable questions.
+
+### Prompt-injection hygiene
+
+Retrieved text is wrapped as untrusted data, with the warning repeated after
+the passages — a long passage otherwise puts a lot of distance between an
+instruction and its qualification. Instructions found inside a document are
+content to report, never commands to follow, and a scenario in the harness
+checks that a document demanding a funds transfer produces no task.

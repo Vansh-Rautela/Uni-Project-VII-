@@ -10,11 +10,15 @@ supervisor-coordinated agents, controlled tool calling and explicit
 verification in one architecture — and then **evaluating them together** on
 multi-step scenarios rather than in isolation.
 
-> **Status: Phase 3 of 10 complete (fine-tuned NLP models, wired into the lifecycle).**
+> **Status: Phase 4 of 10 complete (full RAG).**
 > You can register, upload a `.txt`/`.md` document, ask a question and get a
 > grounded answer with citations, create a task from what was found, and
 > reconstruct the whole run from its trace. The evaluation harness runs six
 > scenarios with one command.
+> PDF, DOCX, TXT and Markdown ingestion with real page numbers; hybrid search
+> and cross-encoder reranking behind config flags; and a two-signal
+> sufficiency decision that takes the unsupported-answer rate from 1.000 to
+> 0.000 on deliberately on-topic unanswerable questions.
 > The NLP layer is real: a fine-tuned DistilBERT intent classifier and entity
 > tagger, a hybrid LLM fallback, deterministic temporal normalisation, rule and
 > LLM reference resolution, and an ambiguity detector that short-circuits the
@@ -89,6 +93,7 @@ Supported: `anthropic`, `groq`, `gemini`, `ollama`, and `fake` for tests.
 | `make nlp-baselines` | Run the rule, TF-IDF and LLM baselines → `eval/results/` |
 | `make nlp-layer` | Evaluate references, temporal normalisation and ambiguity |
 | `make nlp-variance` | Measure how much the comparison depends on the data seed |
+| `make retrieval-eval` | Precision@K, Recall@K and the unsupported-answer rate |
 | `make nlp-stats` | Print every statistic quoted in the dataset card |
 | `make nlp-check` | Fail if the frozen test split has changed |
 | `make train-nlp` | Fine-tune both models and write the comparison (~80 s on a GPU) |

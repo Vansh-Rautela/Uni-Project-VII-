@@ -7,12 +7,16 @@ in CI with no credentials.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from httpx import AsyncClient
 
 from app.core.llm.fake import FakeLLM
 from app.graph.build import STAGES
 from app.nlp.analyzer import LLMIntent
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 pytestmark = pytest.mark.needs_db
 
@@ -64,14 +68,50 @@ async def test_the_same_file_twice_is_refused(
     assert "Already uploaded" in again.json()["detail"]
 
 
-async def test_pdf_reports_the_phase_it_arrives_in(
+async def test_a_real_pdf_is_ingested_with_its_pages(
+    app_client: AsyncClient, auth: dict[str, str]
+) -> None:
+    """Page numbers come from the file, because a citation the user cannot
+    locate in the source is not a citation."""
+    pdf = (FIXTURES / "vendor_contract.pdf").read_bytes()
+    response = await app_client.post(
+        "/documents", headers=auth, files={"file": ("contract.pdf", pdf, "application/pdf")}
+    )
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["document"]["status"] == "ready"
+    assert body["document"]["page_count"] == 2
+    assert body["chunks"] >= 2
+
+
+async def test_a_real_docx_is_ingested(app_client: AsyncClient, auth: dict[str, str]) -> None:
+    docx = (FIXTURES / "service_agreement.docx").read_bytes()
+    response = await app_client.post(
+        "/documents",
+        headers=auth,
+        files={
+            "file": (
+                "agreement.docx",
+                docx,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["document"]["status"] == "ready"
+    assert response.json()["chunks"] >= 1
+
+
+async def test_a_corrupt_pdf_is_rejected_with_a_readable_reason(
     app_client: AsyncClient, auth: dict[str, str]
 ) -> None:
     response = await app_client.post(
-        "/documents", headers=auth, files={"file": ("x.pdf", b"%PDF-1.4 fake", "application/pdf")}
+        "/documents",
+        headers=auth,
+        files={"file": ("broken.pdf", b"%PDF-1.4 not really a pdf", "application/pdf")},
     )
     assert response.status_code == 415
-    assert "phase 4" in response.json()["detail"]
+    assert "PDF" in response.json()["detail"]
 
 
 async def test_answers_a_document_question_with_citations(

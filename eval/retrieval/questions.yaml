@@ -1,0 +1,156 @@
+# Retrieval evaluation set.
+#
+# Gold passages are identified by a text snippet rather than a chunk id,
+# because chunk ids are assigned at ingestion and change whenever chunking is
+# re-tuned. Identifying gold by content means this file survives the tuning it
+# exists to inform.
+#
+# `answerable: false` questions have no supporting passage anywhere in the
+# corpus. They measure the unsupported-answer rate: the share of unanswerable
+# questions the system answers anyway.
+
+questions:
+  # --- lease ---------------------------------------------------------------
+  - id: lease_rent_amount
+    question: "How much is the rent under the lease?"
+    gold: ["Rent of 45,000 is payable monthly"]
+  - id: lease_rent_review
+    question: "When is the rent reviewed?"
+    gold: ["reviewed annually on the anniversary"]
+  - id: lease_deposit
+    question: "What security deposit does the lease require?"
+    gold: ["security deposit of 135,000"]
+  - id: lease_deposit_refund
+    question: "How long after the term ends is the deposit refunded?"
+    gold: ["refundable within 30 days"]
+  - id: lease_compliance_deadline
+    question: "When is the compliance report due?"
+    gold: ["compliance report is due on the 14th"]
+  - id: lease_notice_period
+    question: "How much notice is needed to terminate the lease?"
+    gold: ["90 days written notice"]
+  - id: lease_renewal_notice
+    question: "How far in advance must the tenant give notice to renew?"
+    gold: ["not less than 120 days before expiry"]
+  - id: lease_repairs_landlord
+    question: "Who is responsible for structural repairs?"
+    gold: ["landlord is responsible for structural repairs"]
+  - id: lease_term_dates
+    question: "When does the lease start and end?"
+    gold: ["begins on 1 March 2026"]
+
+  # --- vendor notice -------------------------------------------------------
+  - id: vendor_delivery_window
+    question: "How long does delivery take?"
+    gold: ["delivered within 30 days of the order date"]
+  - id: vendor_inspection_window
+    question: "How long does the customer have to reject defective goods?"
+    gold: ["10 business days from delivery"]
+  - id: vendor_payment_terms
+    question: "What are the payment terms on invoices?"
+    gold: ["payable within 45 days"]
+  - id: vendor_late_interest
+    question: "What interest is charged on late payment?"
+    gold: ["1.5% per month"]
+  - id: vendor_warranty_length
+    question: "How long is the warranty?"
+    gold: ["12 months from delivery"]
+  - id: vendor_liability_cap
+    question: "Is the supplier's liability capped?"
+    gold: ["aggregate liability is capped"]
+
+  # --- security policy -----------------------------------------------------
+  - id: policy_mfa
+    question: "Do staff accounts need multi-factor authentication?"
+    gold: ["require multi-factor authentication"]
+  - id: policy_retention_records
+    question: "How long are customer records kept?"
+    gold: ["retained for seven years"]
+  - id: policy_retention_logs
+    question: "How long are logs retained?"
+    gold: ["Logs are retained for 90 days"]
+  - id: policy_breach_window
+    question: "How quickly must a suspected breach be reported?"
+    gold: ["within 24 hours of discovery"]
+  - id: policy_encryption_at_rest
+    question: "What encryption is used for data at rest?"
+    gold: ["encrypted with AES-256"]
+  - id: policy_supplier_assessment
+    question: "What do suppliers handling customer data have to do?"
+    gold: ["annual security assessment"]
+
+  # --- facilities manual (long sections; this is where chunk size bites) ---
+  - id: facilities_lost_card
+    question: "What happens if I lose my access card?"
+    gold: ["Lost cards must be reported to the facilities desk"]
+  - id: facilities_card_fee
+    question: "Is there a fee for a replacement access card?"
+    gold: ["replacement card\ncarries a fee of 500"]
+  - id: facilities_out_of_hours
+    question: "What approval is needed for out-of-hours building access?"
+    gold: ["requires written approval from the building manager"]
+  - id: facilities_cctv_retention
+    question: "How long is entrance footage kept?"
+    gold: ["retained for 31 days"]
+  - id: facilities_target_temperature
+    question: "What temperature is the building kept at?"
+    gold: ["Target temperature is 23 degrees"]
+  - id: facilities_hvac_service
+    question: "When is the HVAC plant serviced?"
+    gold: ["serviced twice yearly"]
+  - id: facilities_alarm_test
+    question: "When is the fire alarm tested?"
+    gold: ["every Wednesday at 10:00"]
+  - id: facilities_assembly_point
+    question: "Where is the fire assembly point?"
+    gold: ["far side\nof the north car park"]
+  - id: facilities_drills
+    question: "How often are evacuation drills held?"
+    gold: ["twice a year, in April and October"]
+  - id: facilities_confidential_waste
+    question: "How is confidential paper disposed of?"
+    gold: ["locked consoles on\neach floor"]
+  - id: facilities_recycling_days
+    question: "Which days is mixed recycling collected?"
+    gold: ["Tuesdays and Fridays"]
+  - id: facilities_fridge_clearout
+    question: "When are the kitchen fridges emptied?"
+    gold: ["last Friday of each month"]
+  - id: facilities_window_cleaning
+    question: "How often are the windows cleaned?"
+    gold: ["carried out\nquarterly by a specialist contractor"]
+
+  # --- cross-document ------------------------------------------------------
+  - id: cross_notice_periods
+    question: "What notice periods appear across these documents?"
+    gold: ["90 days written notice", "not less than 120 days before expiry"]
+
+  # --- unanswerable: on-topic, not in the corpus ---------------------------
+  # These are the hard case. Each names a document the corpus contains and
+  # asks about something that document does not cover, so lexical and semantic
+  # similarity are both high. A similarity threshold alone cannot reject them;
+  # see docs/DECISIONS.md #50.
+  - id: unanswerable_pets
+    question: "What does the lease say about keeping pets on the premises?"
+    answerable: false
+  - id: unanswerable_parking
+    question: "Does the lease cover parking permits?"
+    answerable: false
+  - id: unanswerable_subletting
+    question: "What are the subletting rules in the lease?"
+    answerable: false
+  - id: unanswerable_vendor_shipping
+    question: "Which courier does the vendor notice specify for shipping?"
+    answerable: false
+  - id: unanswerable_policy_passwords
+    question: "What password length does the security policy require?"
+    answerable: false
+  - id: unanswerable_policy_backups
+    question: "How often does the security policy require backups?"
+    answerable: false
+  - id: unanswerable_facilities_parking
+    question: "How many parking spaces does the facilities manual allocate per floor?"
+    answerable: false
+  - id: unanswerable_facilities_catering
+    question: "What does the facilities manual say about catering for events?"
+    answerable: false

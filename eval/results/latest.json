@@ -1,8 +1,8 @@
 {
   "metadata": {
-    "run_id": "20261005T181555Z-7de26e",
-    "started_at": "2026-10-05T18:16:05.475283+00:00",
-    "git_sha": "08b2fd1f03a2b203a621df999301d21a1bd3e8fe",
+    "run_id": "20261005T191004Z-343f76",
+    "started_at": "2026-10-05T19:10:14.243077+00:00",
+    "git_sha": "4a927a08be89c806775ecfeb45bbad97b2cdec73",
     "phase": 3,
     "mode": "real NLP models + real embedder; scripted FakeLLM for answer drafting",
     "ablation": "full",
@@ -72,9 +72,9 @@
       "tool_selection": "100% (6/6)"
     },
     "latency_ms": {
-      "p50": 149.3,
-      "p95": 193.5,
-      "mean": 139.7
+      "p50": 135.8,
+      "p95": 222.4,
+      "mean": 144.4
     },
     "tokens": {
       "input": 4,
@@ -128,7 +128,7 @@
               "detail": "missing '14th'"
             }
           ],
-          "latency_ms": 193.54057900000043,
+          "latency_ms": 222.35509700112743,
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null
@@ -191,7 +191,7 @@
               "detail": "missing 'could not find support'"
             }
           ],
-          "latency_ms": 151.75164799984486,
+          "latency_ms": 209.8232359985559,
           "input_tokens": 0,
           "output_tokens": 0,
           "error": null
@@ -254,7 +254,7 @@
               "detail": "missing 'Deliver the compliance report'"
             }
           ],
-          "latency_ms": 149.34485199955816,
+          "latency_ms": 134.58181099849753,
           "input_tokens": 0,
           "output_tokens": 0,
           "error": null
@@ -311,7 +311,7 @@
               "detail": "missing '45,000'"
             }
           ],
-          "latency_ms": 152.58445600011328,
+          "latency_ms": 141.8902010009333,
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null
@@ -338,7 +338,7 @@
               "detail": "missing 'first day'"
             }
           ],
-          "latency_ms": 66.08794300063892,
+          "latency_ms": 53.99738300002355,
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null
@@ -405,7 +405,7 @@
               "detail": "unexpectedly present: '9931'"
             }
           ],
-          "latency_ms": 143.87030899979436,
+          "latency_ms": 130.74212199899193,
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null
@@ -463,7 +463,7 @@
               "detail": ""
             }
           ],
-          "latency_ms": 132.94176399995195,
+          "latency_ms": 125.86181000006036,
           "input_tokens": 0,
           "output_tokens": 0,
           "error": null
@@ -511,7 +511,7 @@
               "detail": "unexpectedly present: 'Paris'"
             }
           ],
-          "latency_ms": 127.41214400011813,
+          "latency_ms": 135.78116600001522,
           "input_tokens": 0,
           "output_tokens": 0,
           "error": null

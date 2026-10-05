@@ -64,7 +64,9 @@ class BaseEmbedder(abc.ABC):
 class SentenceTransformerEmbedder(BaseEmbedder):
     """Default. Normalised vectors, so pgvector cosine distance is exact."""
 
-    def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5") -> None:
+    def __init__(
+        self, model_name: str = "BAAI/bge-small-en-v1.5", device: str | None = None
+    ) -> None:
         super().__init__()
         try:
             from sentence_transformers import SentenceTransformer
@@ -72,7 +74,10 @@ class SentenceTransformerEmbedder(BaseEmbedder):
             raise RuntimeError(
                 "sentence-transformers is in the optional [ml] group: `uv sync --extra ml`"
             ) from exc
-        self._model = SentenceTransformer(model_name)
+        # `device` is explicit because this machine's 4 GB GPU is shared with a
+        # local LLM: loading a second small model there can fail the whole
+        # request for no latency benefit worth having.
+        self._model = SentenceTransformer(model_name, device=device)
         self.name = f"sentence-transformers:{model_name}"
         # Renamed in sentence-transformers 3.x; support both.
         get_dim = (
@@ -134,10 +139,15 @@ class HashingEmbedder(BaseEmbedder):
         return out
 
 
-def build_embedder(spec: str, *, ollama_host: str = "http://localhost:11434") -> BaseEmbedder:
+def build_embedder(
+    spec: str,
+    *,
+    ollama_host: str = "http://localhost:11434",
+    device: str | None = None,
+) -> BaseEmbedder:
     provider, _, model = spec.partition(":")
     if provider == "sentence-transformers":
-        return SentenceTransformerEmbedder(model or "BAAI/bge-small-en-v1.5")
+        return SentenceTransformerEmbedder(model or "BAAI/bge-small-en-v1.5", device=device)
     if provider == "ollama":
         return OllamaEmbedder(model or "nomic-embed-text", host=ollama_host)
     if provider == "hashing":

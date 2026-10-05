@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PYTHONPATH := backend:.
 
 .PHONY: help setup up down api worker frontend db-setup db-start db-stop db-status db-reset \
-        migrate migration test test-all lint format typecheck check eval calibrate nlp-data nlp-stats nlp-check nlp-baselines nlp-layer nlp-variance train-nlp llm-models clean
+        migrate migration test test-all lint format typecheck check eval retrieval-eval calibrate nlp-data nlp-stats nlp-check nlp-baselines nlp-layer nlp-variance train-nlp llm-models clean
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -66,6 +66,8 @@ check: lint typecheck test ## Everything CI runs
 # -------------------------------------------------------------- project ----
 eval: ## Run the full evaluation harness and write eval/results/
 	uv run python -m eval.runner --all
+retrieval-eval: ## Precision@K, Recall@K and the unsupported-answer rate
+	uv run python -m eval.retrieval_eval
 calibrate: ## Measure where the evidence-sufficiency threshold should sit
 	uv run python -m eval.calibrate
 nlp-data: ## Regenerate the NLP dataset and lock the frozen test split

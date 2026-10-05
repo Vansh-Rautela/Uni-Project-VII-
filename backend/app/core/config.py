@@ -85,7 +85,14 @@ class RagSettings(BaseModel):
     sufficiency_min_similarity: float = 0.55
     sufficiency_min_chunks: int = 1
     max_upload_bytes: int = 20 * 1024 * 1024
-    allowed_upload_suffixes: tuple[str, ...] = (".pdf", ".docx", ".txt", ".md")
+    allowed_upload_suffixes: tuple[str, ...] = (".pdf", ".docx", ".txt", ".md", ".markdown")
+    # Retrieval stages, each switchable so it can be ablated (Section 7).
+    hybrid_lexical_weight: float = 0.35
+    rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    #: Second signal for evidence sufficiency. A similarity threshold alone
+    #: cannot separate "about this document" from "answerable from this
+    #: document" -- measured separation is +0.007 (docs/DECISIONS.md #50).
+    sufficiency_judge_enabled: bool = True
 
 
 class MemorySettings(BaseModel):

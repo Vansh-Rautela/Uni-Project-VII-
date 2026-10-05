@@ -58,8 +58,47 @@ def detect_heading(block: str) -> str | None:
     return (match.group("md") or match.group("numbered") or match.group("upper") or "").strip()
 
 
+#: Sentence boundary: terminal punctuation, optional closing quote/bracket,
+#: whitespace, then something that starts a sentence. The lookbehind excludes
+#: common abbreviations so "clause 4.2." and "No. 7" do not split.
+_SENTENCE_END = re.compile(
+    r"(?<!\b[A-Z])(?<!\bNo)(?<!\bcl)(?<!\bvs)(?<=[.!?])['\")\]]?\s+(?=[A-Z(\"'])"
+)
+
+
+def split_sentences(text: str) -> list[str]:
+    parts = [p.strip() for p in _SENTENCE_END.split(text) if p.strip()]
+    return parts or [text.strip()]
+
+
 def split_paragraphs(text: str) -> list[str]:
     return [block.strip() for block in re.split(r"\n\s*\n", text) if block.strip()]
+
+
+def split_oversized(block: str, chunk_tokens: int) -> list[str]:
+    """Break a paragraph that is bigger than one chunk into sentence groups.
+
+    Without this a long paragraph is never split: it goes into an empty buffer
+    and only flushes when the *next* paragraph arrives, so the chunk is as
+    long as the paragraph and the configured size is ignored. Contracts and
+    manuals are mostly long paragraphs, which is where it matters most -- the
+    chunk-size sweep measured nothing until this was fixed.
+    """
+    if estimate_tokens(block) <= chunk_tokens:
+        return [block]
+    pieces: list[str] = []
+    current: list[str] = []
+    budget = 0
+    for sentence in split_sentences(block):
+        tokens = estimate_tokens(sentence)
+        if current and budget + tokens > chunk_tokens:
+            pieces.append(" ".join(current))
+            current, budget = [], 0
+        current.append(sentence)
+        budget += tokens
+    if current:
+        pieces.append(" ".join(current))
+    return pieces
 
 
 def chunk_pages(
@@ -108,8 +147,8 @@ def chunk_pages(
         buffer_tokens = carried_tokens
 
     for page in pages:
-        for block in split_paragraphs(page.text):
-            heading = detect_heading(block)
+        for raw_block in split_paragraphs(page.text):
+            heading = detect_heading(raw_block)
             if heading:
                 # A heading starts a new section: flush so chunks do not
                 # straddle two sections, then attach it to what follows.
@@ -118,13 +157,14 @@ def chunk_pages(
                 buffer_tokens = 0
                 current_heading = heading
                 continue
-            tokens = estimate_tokens(block)
-            if buffer and buffer_tokens + tokens > chunk_tokens:
-                flush()
-            if not buffer:
-                buffer_page = page.number
-            buffer.append(block)
-            buffer_tokens += tokens
+            for block in split_oversized(raw_block, chunk_tokens):
+                tokens = estimate_tokens(block)
+                if buffer and buffer_tokens + tokens > chunk_tokens:
+                    flush()
+                if not buffer:
+                    buffer_page = page.number
+                buffer.append(block)
+                buffer_tokens += tokens
 
     # Final flush must not re-carry overlap.
     if buffer:

@@ -194,6 +194,35 @@ class ChunkRepository:
         )
         return list(result.scalars().all())
 
+    async def lexical_search(
+        self,
+        user_id: uuid.UUID,
+        query: str,
+        k: int,
+        document_ids: list[uuid.UUID] | None = None,
+    ) -> list[tuple[Chunk, float]]:
+        """Full-text search, ranked by ts_rank_cd.
+
+        The lexical leg of hybrid retrieval. It exists because embeddings are
+        weakest where documents are most specific -- clause numbers, party
+        names, amounts. ``websearch_to_tsquery`` is used rather than
+        ``plainto_tsquery`` because it tolerates punctuation and quoted
+        phrases instead of erroring on them.
+        """
+        tsvector = sa.func.to_tsvector("english", Chunk.text)
+        tsquery = sa.func.websearch_to_tsquery("english", query)
+        rank = sa.func.ts_rank_cd(tsvector, tsquery).label("rank")
+        statement = (
+            sa.select(Chunk, rank)
+            .where(Chunk.user_id == user_id, tsvector.op("@@")(tsquery))
+            .order_by(rank.desc())
+            .limit(k)
+        )
+        if document_ids:
+            statement = statement.where(Chunk.document_id.in_(document_ids))
+        result = await self.db.execute(statement)
+        return [(chunk, float(score)) for chunk, score in result.all()]
+
     async def search(
         self,
         user_id: uuid.UUID,

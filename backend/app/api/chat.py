@@ -13,7 +13,15 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 
 from app.api.auth import CurrentUser
-from app.api.deps import AnalyzerDep, DbDep, EmbedderDep, RegistryDep, SettingsDep
+from app.api.deps import (
+    AnalyzerDep,
+    DbDep,
+    EmbedderDep,
+    JudgeDep,
+    RegistryDep,
+    RerankerDep,
+    SettingsDep,
+)
 from app.api.schemas import ChatRequest, ChatResponse, SessionResponse
 from app.core.logging import get_logger, request_id_var
 from app.db.models import Trace
@@ -56,6 +64,8 @@ async def chat(
     registry: RegistryDep,
     embedder: EmbedderDep,
     analyzer: AnalyzerDep,
+    judge: JudgeDep,
+    reranker: RerankerDep,
 ) -> ChatResponse:
     sessions = SessionRepository(db)
     messages = MessageRepository(db)
@@ -83,6 +93,8 @@ async def chat(
         user_id=user.id,
         request_id=request_id,
         analyzer=analyzer,
+        judge=judge,
+        reranker=reranker,
     )
     state = AgentState(
         request_id=request_id,

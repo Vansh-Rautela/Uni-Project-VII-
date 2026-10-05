@@ -23,6 +23,7 @@ from app.core.llm.registry import LLMRegistry
 from app.core.logging import configure_logging, get_logger, request_id_var
 from app.nlp.analyzer import NLPAnalyzer
 from app.nlp.models import EntityTagger, IntentClassifier
+from app.rag.fusion import CrossEncoderReranker
 
 log = get_logger(__name__)
 
@@ -46,6 +47,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     except Exception as exc:
         log.warning("nlp_llm_unavailable", error=str(exc))
         nlp_llm = None
+    # The sufficiency judge runs on the same client as the Knowledge agent:
+    # it reads the same passages, so routing it elsewhere would mean paying
+    # for a second context window to answer a cheaper question.
+    try:
+        app.state.sufficiency_judge = app.state.llm_registry.for_agent("knowledge")
+    except Exception as exc:
+        log.warning("sufficiency_judge_unavailable", error=str(exc))
+        app.state.sufficiency_judge = None
+    app.state.reranker = CrossEncoderReranker(settings.rag.rerank_model)
+
     app.state.nlp_analyzer = NLPAnalyzer(
         settings,
         classifier=app.state.intent_classifier,
@@ -67,6 +78,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         embedder=getattr(app.state.embedder, "name", None),
         intent_model=app.state.intent_classifier.available,
         entity_model=app.state.entity_tagger.available,
+        hybrid_search=settings.ablation.rag_hybrid_search,
+        rerank=settings.ablation.rag_rerank,
     )
     yield
     await app.state.llm_registry.aclose()

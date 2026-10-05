@@ -531,3 +531,100 @@ learned the reference as the signal rather than the question's shape. A
 scenario was rephrased to work around it; the underlying fix is template
 coverage for document questions that do not name their document, and it is
 recorded here rather than quietly patched.
+
+---
+
+## Phase 4 decisions
+
+**#54 — A `.docx` has no pages, and the document record says so.**
+Pagination in Word is a rendering decision made at print time; the file does
+not record it. Paragraphs are grouped into synthetic pages so a citation still
+points somewhere a reader can find, and `Extraction.synthetic_pages` marks
+them as invented. PDFs get their real page numbers. Word headings are
+re-emitted as Markdown so the chunker's heading detection works across both
+formats rather than only on Markdown.
+
+**#55 — PDF text is reflowed, and the two obvious approaches are both wrong.**
+Extraction returns one line per *rendered* line, hyphenated at the layout's
+wrap points. Leaving it alone makes every line its own paragraph and the
+chunker emits one-line chunks. Joining every newline makes the page one
+paragraph and the section headings vanish into the prose — which is what the
+first implementation did, and it destroyed the structure citations depend on.
+A line is now joined to the previous one only when the previous line was cut
+mid-sentence; headings, numbered clauses and sentence ends start a new block.
+
+**#56 — A paragraph longer than one chunk was never being split.**
+Found by a chunking sweep that produced identical results at every size from
+160 to 480 tokens. The cause: an oversized paragraph went into an empty buffer
+and only flushed when the *next* paragraph arrived, so the chunk was as long
+as the paragraph and the configured size was ignored. Contracts and manuals
+are mostly long paragraphs, which is exactly where it mattered. Oversized
+paragraphs are now split at sentence boundaries.
+
+**#57 — Hybrid retrieval fuses by rank, not by score.**
+Cosine similarity sits around 0.3–0.9 for a normalised sentence embedder;
+`ts_rank_cd` is unbounded and usually under 0.1. Blending those numbers
+directly means whichever leg has the larger scale wins and the "weight" is
+compensating for units rather than expressing a preference. Reciprocal rank
+fusion uses positions only, so the weight means what it says.
+
+**#58 — The similarity floor is always computed from the semantic score.**
+Fusion produces reciprocal-rank numbers and reranking produces cross-encoder
+logits. Neither is on the scale the threshold was calibrated against, so
+comparing a fused or reranked score to it would silently disable the
+hallucination control the moment hybrid search was switched on.
+
+**#59 — Sufficiency is two signals in series, and the judge may only tighten.**
+The similarity floor runs first: cheap, deterministic, and it rejects
+off-topic questions without a model call. The LLM judge runs only on
+candidates that cleared the floor. It can turn a *sufficient* verdict into
+*insufficient* and never the reverse, so an agreeable model cannot talk the
+system into answering from evidence it does not have. A judge that fails to
+run is recorded as unavailable rather than treated as approval.
+
+**#60 — Measured: the judge is the difference between 100% and 0% unsupported answers.**
+On 8 deliberately on-topic unanswerable questions — each naming a document in
+the corpus and asking about something it does not contain:
+
+| Configuration | Unsupported-answer rate | Answered when supported |
+|---|---:|---:|
+| Any configuration without the judge | **1.000** | 1.000 |
+| + LLM sufficiency judge | **0.000** | 0.914 |
+
+The similarity threshold alone answers *every* such question. Adding the judge
+rejects all of them, at the cost of wrongly declining 3 of 35 answerable
+questions and about 1.4 s of latency. Both columns have to be read together: a
+system that declines everything also scores 0.000 on unsupported answers and
+is useless.
+
+**#61 — Chunk size and hybrid search did not help; reranking did, a little.**
+Reported because the specification asks for cases where a component did *not*
+help, and this is one.
+
+| Change | Hit@1 | R@2 | Latency |
+|---|---:|---:|---:|
+| Baseline (K=2) | 0.829 | 0.829 | 7 ms |
+| Chunk 160 / 240 / 480, or no overlap | 0.829 | 0.829 | 7 ms |
+| + hybrid search | 0.829 | 0.829 | 8 ms |
+| + cross-encoder rerank | 0.857 | 0.871 | 124 ms |
+
+Chunk size makes no measurable difference once oversized paragraphs are split,
+because this corpus is section-structured and the chunker splits on headings
+first. Hybrid search makes none because the evaluation questions are
+natural-language, which is the semantic leg's home ground — the lexical leg
+would be expected to earn its place on clause numbers and party names, and
+this question set does not ask for those. Reranking gives a real but small
+gain for roughly 18× the latency.
+
+**#62 — K=6 on a 22-chunk corpus measures nothing.**
+Every configuration scored identically at K=6 because retrieving six of
+twenty-two chunks saturates recall. The sweep is run at K=2, where ranking
+differences are visible. This is a property of the corpus, not of the system,
+and a larger corpus is the honest fix.
+
+**#63 — The eval harness keeps its models on CPU.**
+Building a fresh embedder per configuration exhausted the 4 GB GPU once a
+local LLM was also resident, and killed the sweep. The embedder and reranker
+are now built once and default to CPU: they are small, the latency difference
+does not matter for a batch evaluation, and it leaves the GPU for the model
+that needs it.

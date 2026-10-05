@@ -18,7 +18,7 @@ from app.core.logging import get_logger
 from app.db.models import Chunk, Document
 from app.db.repositories import ChunkRepository, DocumentRepository
 from app.rag.chunking import chunk_pages
-from app.rag.extraction import UnsupportedDocument, extract_text
+from app.rag.extraction import UnsupportedDocument, extract
 
 log = get_logger(__name__)
 
@@ -79,7 +79,8 @@ class IngestionService:
         )
 
         try:
-            pages = await asyncio.to_thread(extract_text, stored, suffix)
+            extraction = await asyncio.to_thread(extract, stored, suffix)
+            pages = extraction.pages
             text_chunks = chunk_pages(
                 pages,
                 chunk_tokens=rag.chunk_tokens,
@@ -107,11 +108,22 @@ class IngestionService:
             await self._documents.set_status(user_id, document.id, "ready")
             document.status = "ready"
             document.page_count = len(pages)
+            # A page that yielded no text is usually a scan. Reporting it is
+            # the difference between "this document has no clause about X" and
+            # "we could not read the page that clause is on".
+            if extraction.empty_pages:
+                document.error = (
+                    f"{len(extraction.empty_pages)} of {len(pages)} page(s) had no "
+                    "extractable text (likely scanned); their content is not searchable"
+                )
+                await self._documents.set_status(user_id, document.id, "ready", document.error)
             log.info(
                 "document_ingested",
                 document_id=str(document.id),
                 chunks=len(text_chunks),
                 pages=len(pages),
+                synthetic_pages=extraction.synthetic_pages,
+                empty_pages=len(extraction.empty_pages),
             )
             return document, len(text_chunks)
         except Exception as exc:

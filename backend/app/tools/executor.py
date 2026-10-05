@@ -71,15 +71,21 @@ class ToolExecutor:
         audit: AuditRepository,
         embedder: BaseEmbedder | None,
         settings: Settings,
+        judge: Any = None,
+        reranker: Any = None,
     ) -> None:
         self.user_id = user_id
         self.request_id = request_id
+        #: Set by the last search_documents call, for the trace.
+        self.last_retrieval_stages: list[dict[str, Any]] = []
         self._tasks = tasks
         self._documents = documents
         self._chunks = chunks
         self._audit = audit
         self._embedder = embedder
         self._settings = settings
+        self._judge = judge
+        self._reranker = reranker
 
     async def execute(self, proposal: ToolProposal) -> ToolResult:
         started = time.perf_counter()
@@ -239,10 +245,18 @@ class ToolExecutor:
     async def _search_documents(self, data: SearchDocumentsInput) -> dict[str, Any]:
         if self._embedder is None:
             raise RuntimeError("no embedder is loaded; document search is unavailable")
-        retriever = Retriever(self._chunks, self._documents, self._embedder, self._settings)
+        retriever = Retriever(
+            self._chunks,
+            self._documents,
+            self._embedder,
+            self._settings,
+            judge=self._judge,
+            reranker=self._reranker,
+        )
         result = await retriever.search(
             self.user_id, data.query, k=data.k, document_ids=data.document_ids
         )
+        self.last_retrieval_stages = result.stages
         return SearchDocumentsOutput(
             query=result.query,
             chunks=[

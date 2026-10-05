@@ -63,7 +63,9 @@ class GeminiClient(BaseLLMClient):
         from google.genai import errors as genai_errors
         from google.genai import types
 
-        contents = [
+        # Annotated broadly: the SDK's parameter type is a wide union and
+        # list[Content] is not compatible with it under invariance.
+        contents: list[Any] = [
             types.Content(
                 role="model" if m.role == "assistant" else "user",
                 parts=[types.Part(text=m.content)],
