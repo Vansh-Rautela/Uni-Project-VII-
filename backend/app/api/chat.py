@@ -21,6 +21,7 @@ from app.api.deps import (
     RegistryDep,
     RerankerDep,
     SettingsDep,
+    TeamDep,
 )
 from app.api.schemas import ChatRequest, ChatResponse, SessionResponse
 from app.core.logging import get_logger, request_id_var
@@ -68,6 +69,7 @@ async def chat(
     analyzer: AnalyzerDep,
     judge: JudgeDep,
     reranker: RerankerDep,
+    team: TeamDep,
 ) -> ChatResponse:
     sessions = SessionRepository(db)
     messages = MessageRepository(db)
@@ -109,6 +111,7 @@ async def chat(
         long_term=LongTermMemoryStore(db, embedder),
         memory_llm=memory_llm,
         session_row=session,
+        team=team,
     )
     state = AgentState(
         request_id=request_id,
@@ -185,5 +188,6 @@ def _config_snapshot(
         "nlp_source": state.nlp_analysis.source if state.nlp_analysis else None,
         "nlp_intent_variant": settings.ablation.nlp_intent_variant,
         "nlp_entity_variant": settings.ablation.nlp_entity_variant,
+        "agent_models": registry.configured_routes(),
         "seed": settings.seed,
     }

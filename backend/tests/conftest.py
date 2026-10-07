@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from typing import Any
 
 import pytest
 import sqlalchemy as sa
@@ -139,6 +140,7 @@ async def app_client(
     from httpx import ASGITransport, AsyncClient
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
+    from app.agents.registry import build_team
     from app.core.config import get_settings
     from app.db.session import get_db
     from app.main import create_app
@@ -162,6 +164,9 @@ async def app_client(
     artifacts = Path(settings.nlp.artifacts_dir)
     app.state.intent_classifier = IntentClassifier(artifacts / "intent")
     app.state.entity_tagger = EntityTagger(artifacts / "entities")
+    app.state.agent_team = build_team(registry)
+    app.state.sufficiency_judge = registry.get("fake:fake-1")
+    app.state.reranker = None
     app.state.nlp_analyzer = NLPAnalyzer(
         settings,
         classifier=app.state.intent_classifier,
@@ -191,3 +196,23 @@ async def second_auth(app_client: AsyncClient) -> dict[str, str]:
     )
     assert response.status_code == 201, response.text
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def route_to(*agents: str, instruction: str = "") -> Any:
+    """A scripted routing decision.
+
+    Flow tests state their routing explicitly rather than relying on a
+    default. FakeLLM auto-fills a required bool as ``False``, so an unscripted
+    SupervisorDecision means "no agent needed" -- which is a legitimate
+    decision and must not be what a test gets by accident.
+    """
+    from app.agents.contracts import RoutingStep, SupervisorDecision
+
+    return SupervisorDecision(
+        needs_agents=bool(agents),
+        steps=[
+            RoutingStep(agent=a, instruction=instruction, reason="scripted for the test")
+            for a in agents
+        ],
+        rationale="scripted",
+    )

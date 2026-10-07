@@ -42,6 +42,10 @@ def get_reranker(request: Request) -> Any:
     return getattr(request.app.state, "reranker", None)
 
 
+def get_team(request: Request) -> Any:
+    return getattr(request.app.state, "agent_team", None)
+
+
 def get_nlp_models(request: Request) -> tuple[Any, Any]:
     """The two fine-tuned wrappers, for /health to report on."""
     return (
@@ -53,6 +57,7 @@ def get_nlp_models(request: Request) -> tuple[Any, Any]:
 AnalyzerDep = Annotated["NLPAnalyzer | None", Depends(get_analyzer)]
 JudgeDep = Annotated[Any, Depends(get_judge)]
 RerankerDep = Annotated[Any, Depends(get_reranker)]
+TeamDep = Annotated[Any, Depends(get_team)]
 NlpModelsDep = Annotated[tuple[Any, Any], Depends(get_nlp_models)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 DbDep = Annotated[AsyncSession, Depends(get_db)]

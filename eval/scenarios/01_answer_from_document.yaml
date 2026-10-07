@@ -26,7 +26,11 @@ documents:
 turns:
   - user: "When is the compliance report due?"
     llm:
-      - text: "The compliance report is due on the 14th of each quarter [1]."
+      - routing: [knowledge]
+      - agent:
+          knowledge:
+            answer_draft: "The compliance report is due on the 14th of each quarter [1]."
+            evidence_sufficient: true
     expect:
       intent: extract_information
       agents: [knowledge]

@@ -77,6 +77,9 @@ class AgentState(BaseModel):
     # agent outputs
     knowledge_result: KnowledgeResult | None = None
     analysis_result: AnalysisResult | None = None
+    #: The Task agent's one-sentence description of what it proposed. Used
+    #: only when the proposals actually succeeded.
+    task_message: str = ""
 
     # tools
     tool_proposals: Annotated[list[ToolProposal], operator.add] = Field(default_factory=list)

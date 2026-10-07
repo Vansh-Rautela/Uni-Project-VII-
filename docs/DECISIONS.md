@@ -733,3 +733,46 @@ Observed in a test: "And when is it payable?" came back from the rewriter as
 rewriting it, which would then have gone to retrieval *as the user's query*. A
 rewrite that shares no content word with the original is rejected, alongside
 the existing checks on length and on temporal wording being preserved.
+
+---
+
+## Phase 6 decisions
+
+**#75 — The Supervisor holds no tools.**
+It routes and nothing else, so a routing mistake can never also be a write.
+Verification holds none either, for the separate reason that its read-backs
+are deterministic internal functions rather than LLM proposals
+(docs/DECISIONS.md #16).
+
+**#76 — The classifier's intent is a prior the Supervisor may override, with a reason.**
+The Supervisor sees what the classifier cannot: the conversation, the recalled
+memories, whether any documents exist at all. An override must carry a
+one-sentence reason, because an unexplained override is indistinguishable from
+a mistake. The override rate is a measurement in both directions — constant
+overriding means the classifier is wrong, never overriding means the
+Supervisor is not adding anything over the fixed map it replaced.
+
+**#77 — "No agent is needed" is an explicit decision, not an empty list.**
+`needs_agents` is its own field so that "I decided nothing is needed" and "I
+failed to produce steps" cannot look the same in a trace. A greeting should
+cost nothing, and it should be visible that it cost nothing deliberately.
+
+**#78 — A Supervisor failure falls back to the intent map, labelled as a fallback.**
+Failing the request would be worse. The plan records `source="map"`, so a
+fallback is never counted as a routing decision the Supervisor made.
+
+**#79 — Task actions are a typed contract rather than native tool calls.**
+Both satisfy "the LLM only proposes", and the executor validates either
+identically. The typed contract behaves the same across all four providers —
+native tool calling varies in shape and reliability between them — and a
+Pydantic model is directly testable without a provider in the loop.
+
+**#80 — An agent failure must not take the request with it.**
+`Agent.run` catches every exception, not only the two expected ones, and
+returns an error outcome. The plan has other steps, and a partial result
+reported honestly is worth more than a 500.
+
+**#81 — Scenarios declare their routing.**
+A scenario exists to test what the agents do, not which agents the Supervisor
+happened to pick on that run. Routing accuracy is measured separately, as its
+own metric, now that it is measurable at all.

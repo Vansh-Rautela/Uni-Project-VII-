@@ -12,9 +12,11 @@ from pathlib import Path
 import pytest
 from httpx import AsyncClient
 
+from app.agents.contracts import KnowledgeResult, TaskPlan, TaskProposal
 from app.core.llm.fake import FakeLLM
 from app.graph.build import STAGES
 from app.nlp.analyzer import LLMIntent
+from tests.conftest import route_to
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
@@ -126,7 +128,11 @@ async def test_answers_a_document_question_with_citations(
     await _upload(app_client, auth, "lease.md", LEASE)
     fake_llm.script(
         LLMIntent(intent="extract_information"),
-        "The compliance report is due on the 14th of each quarter [1].",
+        route_to("knowledge"),
+        KnowledgeResult(
+            answer_draft="The compliance report is due on the 14th of each quarter [1].",
+            evidence_sufficient=True,
+        ),
     )
 
     response = await app_client.post(
@@ -147,7 +153,15 @@ async def test_creates_a_task_and_links_it_to_its_evidence(
     await _upload(app_client, auth, "lease.md", LEASE)
     fake_llm.script(
         LLMIntent(intent="create_task"),
-        "The compliance report is due on the 14th [1].",
+        route_to("knowledge", "task"),
+        KnowledgeResult(
+            answer_draft="The compliance report is due on the 14th [1].",
+            evidence_sufficient=True,
+        ),
+        TaskPlan(
+            proposals=[TaskProposal(tool="create_task", title="Deliver the compliance report")],
+            message="Added a task to deliver the compliance report.",
+        ),
     )
 
     response = await app_client.post(
@@ -170,7 +184,7 @@ async def test_declines_when_there_is_no_evidence(
     app_client: AsyncClient, auth: dict[str, str], fake_llm: FakeLLM
 ) -> None:
     """Section 7's hallucination control: no documents, no answer."""
-    fake_llm.script(LLMIntent(intent="ask_document_question"))
+    fake_llm.script(LLMIntent(intent="ask_document_question"), route_to("knowledge"))
     response = await app_client.post(
         "/chat", headers=auth, json={"message": "What is the capital of France?"}
     )
@@ -195,7 +209,7 @@ async def test_threshold_declines_even_when_documents_exist(
     """
     await _upload(app_client, auth, "lease.md", LEASE)
     settings.rag.sufficiency_min_similarity = 0.999
-    fake_llm.script(LLMIntent(intent="extract_information"))
+    fake_llm.script(LLMIntent(intent="extract_information"), route_to("knowledge"))
     body = (
         await app_client.post(
             "/chat", headers=auth, json={"message": "When is the compliance report due?"}
@@ -218,7 +232,8 @@ async def test_threshold_ablation_answers_anyway(
     settings.ablation.retrieval_threshold = False
     fake_llm.script(
         LLMIntent(intent="extract_information"),
-        "Due on the 14th [1].",
+        route_to("knowledge"),
+        KnowledgeResult(answer_draft="Due on the 14th [1].", evidence_sufficient=True),
     )
     body = (
         await app_client.post(
@@ -235,7 +250,12 @@ async def test_trace_reconstructs_the_whole_run(
     await _upload(app_client, auth, "lease.md", LEASE)
     fake_llm.script(
         LLMIntent(intent="create_task"),
-        "Due on the 14th [1].",
+        route_to("knowledge", "task"),
+        KnowledgeResult(answer_draft="Due on the 14th [1].", evidence_sufficient=True),
+        TaskPlan(
+            proposals=[TaskProposal(tool="create_task", title="Deliver the compliance report")],
+            message="Added a task to deliver the compliance report.",
+        ),
     )
     chat = (
         await app_client.post(
@@ -254,7 +274,8 @@ async def test_trace_reconstructs_the_whole_run(
 
     # Stubs are labelled as stubs, so nothing reads as more built than it is.
     by_stage = {e["stage"]: e for e in body["events"]}
-    assert by_stage["route"]["status"] == "stub"
+    assert by_stage["route"]["status"] == "ok"
+    assert by_stage["route"]["agent"] == "supervisor"
     assert by_stage["verify"]["status"] == "stub"
     assert by_stage["respond"]["status"] == "ok"
 
@@ -266,7 +287,7 @@ async def test_trace_reconstructs_the_whole_run(
     assert create["agent"] == "task"
     # The tagger found no TASK_TITLE span here, so the title falls back to
     # the resolved query with its task-creation framing stripped.
-    assert create["result"]["title"] == "The compliance report"
+    assert create["result"]["title"] == "Deliver the compliance report"
 
     # The configuration that produced this response is recorded with it.
     assert body["config_snapshot"]["routes"]["knowledge"] == "fake:fake-1"
@@ -285,9 +306,13 @@ async def test_follow_up_turn_resolves_a_pronoun_from_the_previous_turn(
     await _upload(app_client, auth, "lease.md", LEASE)
     fake_llm.script(
         LLMIntent(intent="ask_document_question"),
+        route_to("knowledge"),
         "Rent is 45,000 monthly [1].",
         LLMIntent(intent="ask_document_question"),
-        "On the first day of each month [1].",
+        route_to("knowledge"),
+        KnowledgeResult(
+            answer_draft="On the first day of each month [1].", evidence_sufficient=True
+        ),
     )
     first = (
         await app_client.post(
@@ -320,7 +345,7 @@ async def test_ambiguity_gate_asks_instead_of_acting(
     """The short-circuit: when a request is too ambiguous, no agent runs, no
     tool is proposed, and nothing is written."""
     settings.nlp.ambiguity_threshold = 0.5
-    fake_llm.script(LLMIntent(intent="create_task"))
+    fake_llm.script(LLMIntent(intent="create_task"), route_to("task"))
 
     body = (await app_client.post("/chat", headers=auth, json={"message": "Add a task."})).json()
 
@@ -343,7 +368,10 @@ async def test_a_complete_request_does_not_trigger_the_gate(
     await _upload(app_client, auth, "lease.md", LEASE)
     fake_llm.script(
         LLMIntent(intent="ask_document_question"),
-        "The compliance report is due on the 14th [1].",
+        route_to("knowledge"),
+        KnowledgeResult(
+            answer_draft="The compliance report is due on the 14th [1].", evidence_sufficient=True
+        ),
     )
     body = (
         await app_client.post(

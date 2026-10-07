@@ -30,6 +30,7 @@ def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
                 ],
             }
 
+        analysis = state.analysis_result
         knowledge = state.knowledge_result
         answer: str | None = None
         # Citations belong to an answer, not to a decline. Attaching them to
@@ -47,21 +48,44 @@ def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
                 f"({knowledge.insufficiency_reason or 'the model did not produce an answer'})"
             )
 
+        # Only tool results describe what happened. The Task agent's own
+        # sentence is written before anything executes, so it is used only to
+        # phrase a success -- never to assert one.
         action_lines: list[str] = []
-        for result in (r for r in state.tool_results if r.tool == "create_task"):
+        state_changes = [
+            r
+            for r in state.tool_results
+            if r.tool in ("create_task", "update_task", "set_reminder")
+        ]
+        succeeded = [r for r in state_changes if r.ok and r.output]
+        for result in state_changes:
             if result.ok and result.output:
-                action_lines.append(f'Added a task: "{result.output.get("title")}".')
+                action_lines.append(_describe_action(result))
             else:
                 action_lines.append(
-                    f"I could not create the task: {result.error or 'the proposal was rejected'}."
+                    f"I could not {result.tool.replace('_', ' ')}: "
+                    f"{result.error or 'the proposal was rejected'}."
                 )
+        if succeeded and state.task_message and len(succeeded) > 1:
+            # Several actions at once read better as one sentence.
+            action_lines = [state.task_message]
 
         # When the user asked for an action, the outcome of that action leads.
         # Trailing it after a paragraph of document prose buries the one thing
         # they asked for.
-        parts = [*action_lines, answer] if action_lines else [answer]
+        findings = (
+            "\n".join(f"- {f}" for f in analysis.findings)
+            if analysis and analysis.findings
+            else None
+        )
+        body = answer or findings
+        parts = [*action_lines, body] if action_lines else [body]
 
-        citations = list(knowledge.citations) if answered_from_evidence and knowledge else []
+        citations: list[Citation] = []
+        if answered_from_evidence and knowledge:
+            citations = list(knowledge.citations)
+        elif findings and analysis:
+            citations = list(analysis.citations)
         if citations:
             parts.append(f"Sources: {_render_sources(citations)}")
 
@@ -82,6 +106,18 @@ def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
         }
 
     return respond
+
+
+def _describe_action(result: Any) -> str:
+    """What actually happened, from the executed result rather than the plan."""
+    output = result.output or {}
+    if result.tool == "create_task":
+        return f'Added a task: "{output.get("title")}".'
+    if result.tool == "update_task":
+        return f'Updated "{output.get("title")}".'
+    if result.tool == "set_reminder":
+        return f"Set a reminder for {output.get('remind_at', 'that task')}."
+    return f"Completed {result.tool.replace('_', ' ')}."
 
 
 def _render_sources(citations: list[Citation]) -> str:

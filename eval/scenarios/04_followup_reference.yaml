@@ -22,7 +22,11 @@ documents:
 turns:
   - user: "What is the rent in the lease?"
     llm:
-      - text: "Rent is 45,000, payable monthly in advance [1]."
+      - routing: [knowledge]
+      - agent:
+          knowledge:
+            answer_draft: "Rent is 45,000, payable monthly in advance [1]."
+            evidence_sufficient: true
     expect:
       intent: extract_information
       agents: [knowledge]
@@ -31,7 +35,11 @@ turns:
 
   - user: "And when is it payable?"
     llm:
-      - text: "On the first day of each month [1]."
+      - routing: [knowledge]
+      - agent:
+          knowledge:
+            answer_draft: "On the first day of each month [1]."
+            evidence_sufficient: true
     expect:
       agents: [knowledge]
       grounding: answer

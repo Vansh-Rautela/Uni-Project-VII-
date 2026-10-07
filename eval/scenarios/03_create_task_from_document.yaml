@@ -18,10 +18,20 @@ documents:
 turns:
   - user: "Add a task to deliver the compliance report."
     llm:
-      - text: "The compliance report is due on the 14th of each quarter [1]."
+      - routing: [knowledge, task]
+      - agent:
+          knowledge:
+            answer_draft: "The compliance report is due on the 14th of each quarter [1]."
+            evidence_sufficient: true
+      - agent:
+          task:
+            proposals:
+              - tool: create_task
+                title: "Deliver the compliance report"
+            message: "Added a task to deliver the compliance report."
     expect:
       intent: create_task
-      agents: [task]
+      agents: [knowledge, task]
       tools:
         - name: search_documents
         - name: create_task

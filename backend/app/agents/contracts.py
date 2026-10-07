@@ -137,7 +137,57 @@ class RoutingPlan(BaseModel):
     rationale: str = ""
     overrode_intent_prior: bool = False
     override_reason: str | None = None
-    source: Literal["stub", "llm"] = "stub"
+    source: Literal["stub", "map", "llm"] = "stub"
+
+
+class SupervisorDecision(BaseModel):
+    """What the Supervisor is asked to produce.
+
+    It receives the classifier's intent and confidence as a **prior**, not as
+    an instruction, and may disagree -- but an override must carry a reason,
+    because an unexplained override is indistinguishable from a mistake and
+    the override rate is a measured signal (Section 4.2).
+
+    ``needs_agents`` is explicit rather than inferred from an empty step list:
+    "I decided no agent is needed" and "I failed to produce steps" are
+    different outcomes and must not look the same in a trace.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    needs_agents: bool
+    steps: list[RoutingStep] = Field(default_factory=list)
+    rationale: str = ""
+    agrees_with_intent: bool = True
+    override_reason: str | None = None
+
+
+class TaskProposal(BaseModel):
+    """One action the Task agent wants taken. Nothing has happened yet (D4)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool: Literal["create_task", "update_task", "list_tasks", "set_reminder"]
+    title: str | None = None
+    task_id: str | None = None
+    due_at: str | None = Field(
+        default=None,
+        description="Absolute ISO timestamp, copied from the normalised time. Never computed here.",
+    )
+    remind_at: str | None = None
+    priority: Literal["low", "medium", "high", "urgent"] | None = None
+    status: Literal["open", "in_progress", "done", "cancelled"] | None = None
+    notes: str | None = None
+    reason: str = ""
+
+
+class TaskPlan(BaseModel):
+    """Task agent output: the actions it proposes, in order."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    proposals: list[TaskProposal] = Field(default_factory=list)
+    message: str = Field(default="", description="One sentence for the user about what was done.")
 
 
 class Citation(BaseModel):

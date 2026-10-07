@@ -37,6 +37,14 @@ class ScriptedLLM(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     analysis: dict[str, Any] | None = None
+    #: Which agents the Supervisor should route to, e.g. ["knowledge", "task"].
+    #: Declared rather than left to the model so a scenario tests the agents'
+    #: behaviour and not the Supervisor's choice on that particular run;
+    #: routing itself is measured separately.
+    routing: list[str] | None = None
+    #: A typed agent result, e.g. {"knowledge": {"answer_draft": "...",
+    #: "evidence_sufficient": true}}.
+    agent: dict[str, Any] | None = None
     text: str | None = None
 
 

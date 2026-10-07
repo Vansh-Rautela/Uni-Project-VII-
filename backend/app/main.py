@@ -16,6 +16,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import Response
 
+from app.agents.registry import build_team
 from app.api import auth, chat, documents, health, tasks
 from app.core.config import get_settings
 from app.core.embedder import build_embedder
@@ -56,6 +57,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         log.warning("sufficiency_judge_unavailable", error=str(exc))
         app.state.sufficiency_judge = None
     app.state.reranker = CrossEncoderReranker(settings.rag.rerank_model)
+    # Five agents, each already bound to its own model (D2).
+    app.state.agent_team = build_team(app.state.llm_registry)
 
     app.state.nlp_analyzer = NLPAnalyzer(
         settings,
@@ -80,6 +83,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         entity_model=app.state.entity_tagger.available,
         hybrid_search=settings.ablation.rag_hybrid_search,
         rerank=settings.ablation.rag_rerank,
+        agent_models=app.state.agent_team.models(),
     )
     yield
     await app.state.llm_registry.aclose()

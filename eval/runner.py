@@ -23,8 +23,10 @@ from typing import Any
 
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.agents.registry import build_team
 from app.core.config import REPO_ROOT, AblationFlags, RagSettings, Settings
 from app.core.embedder import build_embedder
 from app.core.llm.fake import FakeLLM
@@ -90,10 +92,37 @@ def script_for_turn(turn: Turn) -> list[Any]:
     that pin an intent, but the NLP layer now answers from the fine-tuned
     models, so most turns only script the answer text.
     """
+    from app.agents.contracts import (
+        AnalysisResult,
+        KnowledgeResult,
+        RoutingStep,
+        SupervisorDecision,
+        TaskPlan,
+    )
+
+    contracts: dict[str, type[BaseModel]] = {
+        "knowledge": KnowledgeResult,
+        "analysis": AnalysisResult,
+        "task": TaskPlan,
+    }
     scripted: list[Any] = []
     for item in turn.llm:
         if item.analysis is not None:
             scripted.append(LLMIntent.model_validate({"intent": item.analysis["intent"]}))
+        if item.routing is not None:
+            scripted.append(
+                SupervisorDecision(
+                    needs_agents=bool(item.routing),
+                    steps=[
+                        RoutingStep(agent=a, instruction="", reason="declared by the scenario")
+                        for a in item.routing
+                    ],
+                    rationale="declared by the scenario",
+                )
+            )
+        if item.agent is not None:
+            for name, payload in item.agent.items():
+                scripted.append(contracts[name].model_validate(payload))
         if item.text is not None:
             scripted.append(item.text)
     return scripted
@@ -353,6 +382,9 @@ async def run_scenario(
     app.state.intent_classifier = classifier
     app.state.entity_tagger = tagger
     app.state.nlp_analyzer = analyzer
+    app.state.agent_team = build_team(registry)
+    app.state.sufficiency_judge = fake
+    app.state.reranker = None
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://eval") as client:
         registered = await client.post(

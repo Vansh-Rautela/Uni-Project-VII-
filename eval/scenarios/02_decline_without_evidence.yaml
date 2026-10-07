@@ -30,6 +30,8 @@ documents:
 
 turns:
   - user: "What does the uploaded file say about Kubernetes cluster autoscaling?"
+    llm:
+      - routing: [knowledge]
     expect:
       intent: ask_document_question
       agents: [knowledge]

@@ -52,6 +52,8 @@ class GraphDeps:
     long_term: Any = None
     memory_llm: Any = None
     session_row: Any = None
+    #: The five agents, each already bound to its own model.
+    team: Any = None
 
     def executor(self) -> ToolExecutor:
         return ToolExecutor(

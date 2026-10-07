@@ -22,7 +22,11 @@ documents:
 turns:
   - user: "What does the vendor notice say about delivery?"
     llm:
-      - text: "Goods will be delivered within 30 days of the order date [1]."
+      - routing: [knowledge]
+      - agent:
+          knowledge:
+            answer_draft: "Goods will be delivered within 30 days of the order date [1]."
+            evidence_sufficient: true
     expect:
       agents: [knowledge]
       tools:

@@ -1,16 +1,26 @@
-"""Stage 4: supervisor routing.
+"""Stage 5: supervisor routing.
 
-**Phase 1 stub.** Routing is the deterministic intent-to-agent map, with no
-LLM call and no override. The real Supervisor -- which takes the classifier's
-confidence as a *prior*, may override it with a recorded reason, and can emit
-multi-step plans -- is Phase 6.
+**Built in Phase 6.** The fixed intent-to-agent map is gone. The Supervisor is
+a real agent with its own prompt and its own model, holding no tools, and it
+receives the classifier's intent as a *prior* it may override.
+
+Every override is recorded. The override rate is a measurement in both
+directions: a Supervisor that overrides constantly means the classifier is
+wrong, and one that never overrides is not adding anything over the map it
+replaced.
+
+If the Supervisor's model is unavailable or it breaks its contract, routing
+falls back to the deterministic map and labels itself ``source="map"`` -- so a
+fallback is never counted as a decision the Supervisor made.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from app.agents.contracts import INTENT_TO_AGENT, Intent, RoutingPlan, RoutingStep
+from app.agents.base import AgentContext
+from app.agents.contracts import Intent, RoutingPlan, RoutingStep
+from app.agents.supervisor import fallback_plan, plan_from_decision
 from app.graph.deps import GraphDeps
 from app.graph.state import AgentState, NodeFn, TraceEvent
 
@@ -18,13 +28,15 @@ from app.graph.state import AgentState, NodeFn, TraceEvent
 def make_route(deps: GraphDeps) -> NodeFn:
     async def route(state: AgentState) -> dict[str, Any]:
         analysis = state.nlp_analysis
-        intent = Intent(analysis.intent) if analysis else Intent.ASK_DOCUMENT_QUESTION
-        agent = INTENT_TO_AGENT[intent]
+        intent = analysis.intent if analysis else Intent.ASK_DOCUMENT_QUESTION.value
+        instruction = (analysis.standalone_query if analysis else "") or state.raw_input
 
+        # Ablation 6: one agent holding the union of every allowlist, with no
+        # routing decision at all. The comparison the multi-agent design has
+        # to beat.
         if not deps.settings.ablation.multi_agent:
-            # Ablation 6: one agent holding every tool, no routing decision.
             plan = RoutingPlan(
-                steps=[RoutingStep(agent="knowledge", instruction=state.raw_input)],
+                steps=[RoutingStep(agent="knowledge", instruction=instruction)],
                 rationale="single-agent baseline (ablation): no supervisor",
                 source="stub",
             )
@@ -40,40 +52,70 @@ def make_route(deps: GraphDeps) -> NodeFn:
                 ],
             }
 
-        steps = (
-            [
-                RoutingStep(
-                    agent=agent,
-                    instruction=analysis.standalone_query if analysis else state.raw_input,
-                    reason=f"intent {intent.value} maps to the {agent} agent",
-                )
-            ]
-            if agent
-            else []
+        team = deps.team
+        if team is None:
+            plan = fallback_plan(intent, instruction)
+            return {
+                "routing_plan": plan,
+                "trace": [
+                    TraceEvent(
+                        stage="route",
+                        agent="supervisor",
+                        status="stub",
+                        summary=plan.rationale,
+                        detail={"steps": [s.model_dump() for s in plan.steps]},
+                    )
+                ],
+            }
+
+        outcome = await team.supervisor.run(
+            AgentContext(
+                request_id=deps.request_id,
+                instruction=instruction,
+                raw_input=state.raw_input,
+                standalone_query=instruction,
+                intent=intent,
+                history=state.short_term_context,
+                memories=state.retrieved_long_term_memories,
+                extra={
+                    "intent_confidence": analysis.intent_confidence if analysis else 0.0,
+                    "document_count": await _document_count(deps),
+                },
+            )
         )
-        plan = RoutingPlan(
-            steps=steps,
-            rationale=(
-                f"deterministic intent->agent map for {intent.value}"
-                if steps
-                else f"{intent.value} needs no agent"
-            ),
-            source="stub",
-        )
-        return {
-            "routing_plan": plan,
-            "trace": [
-                TraceEvent(
-                    stage="route",
-                    agent="supervisor",
-                    status="stub",
-                    summary=(
-                        f"{intent.value} -> {agent or 'no agent'} "
-                        "(fixed map; real supervisor is phase 6)"
-                    ),
-                    detail={"steps": [s.model_dump() for s in steps]},
-                )
-            ],
+
+        if outcome.result is None:
+            plan = fallback_plan(intent, instruction)
+            event = outcome.to_trace("route")
+            event.summary = f"{outcome.summary}; fell back to the intent map"
+            event.detail = {
+                **event.detail,
+                "fallback": True,
+                "steps": [s.model_dump() for s in plan.steps],
+            }
+            return {"routing_plan": plan, "trace": [event]}
+
+        plan = plan_from_decision(outcome.result)
+        event = outcome.to_trace("route")
+        event.detail = {
+            **event.detail,
+            "intent_prior": intent,
+            "intent_confidence": analysis.intent_confidence if analysis else 0.0,
+            "agrees_with_intent": outcome.result.agrees_with_intent,
+            "override_reason": outcome.result.override_reason,
+            "needs_agents": outcome.result.needs_agents,
+            "rationale": outcome.result.rationale,
+            "steps": [s.model_dump() for s in plan.steps],
         }
+        return {"routing_plan": plan, "trace": [event]}
 
     return route
+
+
+async def _document_count(deps: GraphDeps) -> int:
+    """Whether the user has documents at all changes what routing makes sense:
+    a document question with an empty corpus is not a document question."""
+    try:
+        return len(await deps.documents.list_all(deps.user_id))
+    except Exception:
+        return 0
