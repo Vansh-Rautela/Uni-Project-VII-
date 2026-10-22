@@ -363,3 +363,26 @@ def test_set_reminder_chains_off_the_created_task() -> None:
     )
     assert proposal.arguments["task_id"] == created
     assert proposal.idempotency_key == "req-1:set_reminder:1"
+
+
+# --- phase 9: an empty plan is not a decision ------------------------------
+
+
+def test_an_empty_plan_without_a_reason_falls_back_to_the_map() -> None:
+    """Found by driving the UI: a local Supervisor answered "no agents needed"
+    for a document question and the request was silently dropped."""
+    from app.agents.contracts import SupervisorDecision
+    from app.agents.supervisor import fallback_plan, plan_from_decision
+
+    decision = SupervisorDecision(needs_agents=False, agrees_with_intent=True)
+    assert plan_from_decision(decision).steps == []
+
+    mapped = fallback_plan("ask_document_question", "when is it due?")
+    assert [s.agent for s in mapped.steps] == ["knowledge"]
+
+
+def test_chitchat_still_maps_to_no_agent() -> None:
+    """The override must not resurrect a request that genuinely needs nobody."""
+    from app.agents.supervisor import fallback_plan
+
+    assert fallback_plan("chitchat_or_other", "hello there").steps == []

@@ -827,3 +827,29 @@ with the passage it contradicts. `make verify-eval` reports that case as a
 *known miss* rather than counting it as a failure, so the limit is measured
 rather than forgotten. Action read-back has no such limit: it compares a claim
 against the stored row, which is why it is the strongest check in the system.
+
+## Phase 9 decisions
+
+**#88 — An empty routing plan with no override reason is a dropped request.**
+Found by driving the UI, not by inspection: a local Supervisor answered "no
+agents needed" to "when is the acceptance certificate due?", the plan had no
+steps, and the user got "I was not able to produce an answer". Decision #77
+already said that "no agent is needed" must be an explicit decision rather
+than an empty list — so an empty plan carrying no `override_reason` is now
+replaced from the intent map, and the trace records
+`empty_plan_overridden`. A genuine no-agent intent such as `chitchat_or_other`
+still maps to no steps, so the override cannot resurrect a request that really
+needs nobody.
+
+**#89 — The chat is not token-streamed, and that follows from verification.**
+Stage 8 can withhold a drafted answer whose citations do not support it.
+Streaming tokens as they are drafted would put exactly that text on screen
+before the check that rejects it, so the response is rendered once it is
+final. What the UI streams instead is the pipeline: the stage rail shows where
+the request is while it runs, and the trace panel shows what each stage did
+afterwards.
+
+**#90 — The frontend never sends a user id.**
+Every panel shows one user's own data and the server derives ownership from
+the bearer token. The API client has no user-id parameter anywhere, so a bug
+in the page cannot widen what a request can see.

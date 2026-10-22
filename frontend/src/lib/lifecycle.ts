@@ -9,9 +9,11 @@
  * Long-term recall runs after, because it is keyed on the resolved standalone
  * query. See docs/DECISIONS.md #26.
  *
- * Each stage carries the phase that implements it, so the rail doubles as an
+ * Each stage carries the phase that implemented it. The rail doubles as an
  * honest progress view: a stage with no implementation says so rather than
- * rendering an empty success state.
+ * rendering an empty success state. As of phase 8 every stage is built, so
+ * the rail reads 10/10 -- it is kept because the next stage added must be
+ * able to show itself as unbuilt again.
  */
 
 export type StageState = "built" | "stubbed" | "planned";
@@ -38,35 +40,35 @@ export const LIFECYCLE: Stage[] = [
     name: "NLP analysis",
     role: "Intent, entities, normalised times, resolved references",
     phase: 3,
-    state: "stubbed",
+    state: "built",
   },
   {
     id: "clarify",
     name: "Ambiguity gate",
     role: "Short-circuits to a question when a required slot is missing",
     phase: 3,
-    state: "planned",
+    state: "built",
   },
   {
     id: "recall",
     name: "Long-term recall",
     role: "Retrieves stored facts and preferences for this request",
     phase: 5,
-    state: "planned",
+    state: "built",
   },
   {
     id: "route",
     name: "Supervisor routing",
     role: "Builds the ordered plan; may override the intent prior",
     phase: 6,
-    state: "stubbed",
+    state: "built",
   },
   {
     id: "agents",
     name: "Agent execution",
     role: "Knowledge, Task and Analysis agents run their plan steps",
     phase: 6,
-    state: "stubbed",
+    state: "built",
   },
   {
     id: "tools",
@@ -80,7 +82,7 @@ export const LIFECYCLE: Stage[] = [
     name: "Verification",
     role: "Row read-back for actions, claim support for answers",
     phase: 8,
-    state: "planned",
+    state: "built",
   },
   {
     id: "respond",

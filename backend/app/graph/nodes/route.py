@@ -96,6 +96,26 @@ def make_route(deps: GraphDeps) -> NodeFn:
             return {"routing_plan": plan, "trace": [event]}
 
         plan = plan_from_decision(outcome.result)
+
+        # DECISIONS #77: "no agent is needed" is an explicit decision, not an
+        # empty list. A Supervisor that returns no steps while the classifier
+        # is confident the request needs one, and gives no override reason,
+        # has dropped the request rather than decided about it. The map wins,
+        # and the disagreement is recorded (DECISIONS #88).
+        dropped = False
+        if not plan.steps and not outcome.result.override_reason:
+            mapped = fallback_plan(intent, instruction)
+            if mapped.steps:
+                dropped = True
+                plan = mapped.model_copy(
+                    update={
+                        "rationale": (
+                            f"supervisor returned no steps for intent {intent} without an "
+                            "override reason; used the intent map"
+                        )
+                    }
+                )
+
         event = outcome.to_trace("route")
         event.detail = {
             **event.detail,
@@ -106,7 +126,10 @@ def make_route(deps: GraphDeps) -> NodeFn:
             "needs_agents": outcome.result.needs_agents,
             "rationale": outcome.result.rationale,
             "steps": [s.model_dump() for s in plan.steps],
+            "empty_plan_overridden": dropped,
         }
+        if dropped:
+            event.summary = f"{event.summary}; empty plan replaced from the intent map"
         return {"routing_plan": plan, "trace": [event]}
 
     return route

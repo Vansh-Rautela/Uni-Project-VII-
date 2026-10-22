@@ -1,26 +1,29 @@
-/** Workspace navigation. Sections land in the phases named on each row. */
+/** Workspace navigation. */
 
 interface Section {
   id: string;
   label: string;
-  phase: number | null;
 }
 
 const SECTIONS: Section[] = [
-  { id: "status", label: "System status", phase: null },
-  { id: "chat", label: "Chat", phase: 1 },
-  { id: "documents", label: "Documents", phase: 4 },
-  { id: "tasks", label: "Tasks & reminders", phase: 7 },
-  { id: "memory", label: "Memory", phase: 5 },
-  { id: "traces", label: "Traces", phase: 1 },
+  { id: "chat", label: "Chat" },
+  { id: "documents", label: "Documents" },
+  { id: "tasks", label: "Tasks & reminders" },
+  { id: "memory", label: "Memory" },
+  { id: "traces", label: "Traces" },
+  { id: "status", label: "System status" },
 ];
 
 export function LeftRail({
   active,
   onSelect,
+  email,
+  onSignOut,
 }: {
   active: string;
   onSelect: (id: string) => void;
+  email: string | null;
+  onSignOut: () => void;
 }) {
   return (
     <nav className="rail rail--left" aria-label="Workspace">
@@ -29,26 +32,24 @@ export function LeftRail({
         <span className="brand__name">Grounded</span>
       </div>
       <ul className="nav">
-        {SECTIONS.map((section) => {
-          const available = section.phase === null;
-          return (
-            <li key={section.id}>
-              <button
-                type="button"
-                className="nav__item"
-                aria-current={active === section.id ? "page" : undefined}
-                disabled={!available}
-                onClick={() => onSelect(section.id)}
-              >
-                <span>{section.label}</span>
-                {!available && <span className="mono nav__phase">P{section.phase}</span>}
-              </button>
-            </li>
-          );
-        })}
+        {SECTIONS.map((section) => (
+          <li key={section.id}>
+            <button
+              type="button"
+              className="nav__item"
+              aria-current={active === section.id ? "page" : undefined}
+              onClick={() => onSelect(section.id)}
+            >
+              <span>{section.label}</span>
+            </button>
+          </li>
+        ))}
       </ul>
       <div className="spacer" />
-      <p className="rail__foot mono">phase 0 — foundations</p>
+      {email && <p className="rail__foot mono">{email}</p>}
+      <button type="button" className="btn btn--quiet btn--tiny" onClick={onSignOut}>
+        Sign out
+      </button>
     </nav>
   );
 }
