@@ -8,6 +8,8 @@ one agent wearing five hats.
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 
 from app.agents.base import Agent, AgentContext, render_memories, render_passages
@@ -146,7 +148,7 @@ async def test_an_override_of_the_intent_prior_is_recorded() -> None:
 
 
 async def test_no_agent_is_a_decision_not_a_failure() -> None:
-    """"I decided nothing is needed" and "I produced no steps" must not look
+    """ "I decided nothing is needed" and "I produced no steps" must not look
     the same in a trace."""
     llm = FakeLLM(scripted=[SupervisorDecision(needs_agents=False, rationale="a greeting")])
     team = team_with(llm)
@@ -305,3 +307,59 @@ def test_no_memories_renders_nothing() -> None:
 def test_each_agent_subclasses_the_base(name: str) -> None:
     assert issubclass(AGENT_CLASSES[name], Agent)
     assert AGENT_CLASSES[name].name == name
+
+
+# --- phase 7: multi-step chaining -----------------------------------------
+
+
+def test_a_real_task_id_from_the_agent_is_honoured() -> None:
+    from app.graph.nodes.agents import resolve_task_id
+
+    named = str(uuid.uuid4())
+    resolved, substituted = resolve_task_id(named, ["other"])
+    assert resolved == named
+    assert substituted is False
+
+
+def test_a_sentinel_resolves_to_the_task_this_request_created() -> None:
+    from app.graph.nodes.agents import LAST_CREATED, resolve_task_id
+
+    created = str(uuid.uuid4())
+    resolved, substituted = resolve_task_id(LAST_CREATED, [created])
+    assert resolved == created
+    assert substituted is True
+
+
+def test_a_blank_or_invented_id_falls_back_to_what_was_created() -> None:
+    from app.graph.nodes.agents import resolve_task_id
+
+    created = str(uuid.uuid4())
+    for raw in (None, "", "the compliance task"):
+        resolved, substituted = resolve_task_id(raw, [created])
+        assert resolved == created, raw
+        assert substituted is True
+
+
+def test_with_nothing_created_the_id_stays_empty_for_the_validator() -> None:
+    """Better a schema rejection the trace records than a silent wrong write."""
+    from app.graph.nodes.agents import resolve_task_id
+
+    resolved, substituted = resolve_task_id(None, [])
+    assert resolved == ""
+    assert substituted is False
+
+
+def test_set_reminder_chains_off_the_created_task() -> None:
+    from app.agents.contracts import TaskProposal
+    from app.graph.nodes.agents import LAST_CREATED, to_tool_proposal
+
+    created = str(uuid.uuid4())
+    proposal = to_tool_proposal(
+        TaskProposal(tool="set_reminder", task_id=LAST_CREATED, remind_at="2026-10-23T09:00:00Z"),
+        request_id="req-1",
+        index=1,
+        source=None,
+        created_task_ids=[created],
+    )
+    assert proposal.arguments["task_id"] == created
+    assert proposal.idempotency_key == "req-1:set_reminder:1"

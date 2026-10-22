@@ -1,0 +1,55 @@
+id: multi_step_task_and_reminder
+description: >
+  The Phase 7 gate: one instruction that needs three steps -- find the deadline
+  in a document, create a task from it, and attach a reminder to that task. The
+  reminder is the part that could not work before: its task_id is not something
+  the agent can know, because the task does not exist until the executor
+  creates it. The plan executor chains the id from the create step's result.
+tags: [multi_step, tools, chaining, reminders, phase7]
+
+documents:
+  - name: vendor-notice.md
+    content: |
+      # Vendor Notice
+
+      2. DELIVERY
+
+      Goods will be delivered within 30 days of the order date. The signed
+      acceptance certificate is due on 14 November 2026.
+
+turns:
+  - user: "Add a task to submit the signed acceptance certificate and remind me the day before."
+    llm:
+      - routing: [knowledge, task]
+      - agent:
+          knowledge:
+            answer_draft: "The signed acceptance certificate is due on 14 November 2026 [1]."
+            evidence_sufficient: true
+      - agent:
+          task:
+            proposals:
+              - tool: create_task
+                title: "Submit the signed acceptance certificate"
+                due_at: "2026-11-14T00:00:00+00:00"
+                reason: "the notice names this deadline"
+              - tool: set_reminder
+                task_id: "$last_created"
+                remind_at: "2026-11-13T09:00:00+00:00"
+                reason: "the user asked to be reminded the day before"
+            message: "Added the task and set a reminder for the day before."
+    expect:
+      agents: [knowledge, task]
+      tools:
+        - name: search_documents
+        - name: create_task
+          args: {title: "Submit the signed acceptance certificate"}
+        - name: set_reminder
+      response_contains: ["reminder"]
+
+expect_db:
+  task_count: 1
+  reminder_count: 1
+  tasks:
+    - title: "Submit the signed acceptance certificate"
+      status: open
+      has_source_document: true

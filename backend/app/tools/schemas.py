@@ -161,6 +161,36 @@ class TaskStatsInput(ToolInput):
     status: TaskStatus | None = None
 
 
+class DocumentExcerpt(ToolOutput):
+    document_id: uuid.UUID
+    document_name: str
+    passages: list[ChunkCitation]
+
+
+class CompareDocumentsOutput(ToolOutput):
+    """Aligned evidence from two documents.
+
+    The tool retrieves; it does not decide what the difference *is*. That
+    judgement is the Analysis agent's, made from these passages, so a
+    comparison is always traceable to the text it was drawn from.
+    """
+
+    aspect: str
+    left: DocumentExcerpt
+    right: DocumentExcerpt
+    evidence_sufficient: bool
+    reason: str
+
+
+class TaskStatsOutput(ToolOutput):
+    """A deterministic aggregate. No model computes these numbers."""
+
+    metric: str
+    buckets: dict[str, int]
+    total: int
+    as_of: datetime
+
+
 INPUT_SCHEMAS: dict[ToolName, type[ToolInput]] = {
     ToolName.CREATE_TASK: CreateTaskInput,
     ToolName.UPDATE_TASK: UpdateTaskInput,

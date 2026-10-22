@@ -49,7 +49,7 @@ IMPLEMENTED: dict[ToolName, int] = {
     ToolName.TASK_STATS: 7,
 }
 
-CURRENT_PHASE = 1
+CURRENT_PHASE = 7
 
 
 def is_implemented(tool: ToolName) -> bool:

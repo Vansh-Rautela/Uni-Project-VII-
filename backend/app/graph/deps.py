@@ -19,6 +19,7 @@ from app.db.repositories import (
     ChunkRepository,
     DocumentRepository,
     MessageRepository,
+    ReminderRepository,
     TaskRepository,
 )
 from app.nlp.analyzer import NLPAnalyzer
@@ -54,12 +55,15 @@ class GraphDeps:
     session_row: Any = None
     #: The five agents, each already bound to its own model.
     team: Any = None
+    #: Reminder writes. Optional so a harness can run without the worker.
+    reminders: ReminderRepository | None = None
 
     def executor(self) -> ToolExecutor:
         return ToolExecutor(
             user_id=self.user_id,
             request_id=self.request_id,
             tasks=self.tasks,
+            reminders=self.reminders,
             documents=self.documents,
             chunks=self.chunks,
             audit=self.audit,

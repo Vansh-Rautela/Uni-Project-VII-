@@ -46,7 +46,7 @@ EVAL_DSN = "postgresql+psycopg://uni@127.0.0.1:5433/uni_eval"
 NOT_BUILT_UNTIL = {
     "routing": 6,
 }
-CURRENT_PHASE = 3
+CURRENT_PHASE = 7
 
 
 def eval_settings(ablation: AblationFlags | None = None) -> Settings:

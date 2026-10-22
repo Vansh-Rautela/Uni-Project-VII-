@@ -776,3 +776,27 @@ reported honestly is worth more than a 500.
 A scenario exists to test what the agents do, not which agents the Supervisor
 happened to pick on that run. Routing accuracy is measured separately, as its
 own metric, now that it is measurable at all.
+
+## Phase 7 decisions
+
+**#82 — A chained step takes its id from the executor's result, not the model.**
+`set_reminder` needs the id of a task that does not exist until the create step
+runs, so the agent cannot know it. The plan executor carries created ids
+forward and substitutes one when the agent's `task_id` is not a real UUID. A
+genuine UUID is always honoured, because the agent is shown the user's existing
+tasks and may legitimately name one. The substitution is recorded in the trace
+(`chained_from_earlier_step`), so a chained write is never indistinguishable
+from one the model addressed itself.
+
+**#83 — The Analysis agent is handed figures, never asked to compute them.**
+`task_stats` runs in SQL before the agent is called and its output is placed in
+the agent's context. A finding can then only restate a number the database
+produced. Letting the agent count rows itself would make every statistic an
+unverifiable assertion.
+
+**#84 — Retrieval is skipped when the evidence is not in the documents.**
+"How many open tasks do I have" was searching the document corpus because the
+Analysis agent was unconditionally a retrieving agent. For task-data intents
+the corpus cannot help, and retrieving anyway costs an embedding round-trip and
+puts irrelevant passages in front of the agent. Found by a scenario, not by
+inspection.

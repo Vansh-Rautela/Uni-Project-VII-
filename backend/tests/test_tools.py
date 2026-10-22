@@ -8,6 +8,7 @@ than in a prompt.
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import sqlalchemy as sa
@@ -15,16 +16,29 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.core.config import Settings
 from app.core.embedder import HashingEmbedder
+from app.db.models import Chunk
 from app.db.repositories import (
     AuditRepository,
     ChunkRepository,
     DocumentRepository,
+    ReminderRepository,
     TaskRepository,
     UserRepository,
 )
+from app.tools import registry
 from app.tools.executor import ToolExecutor
-from app.tools.registry import AGENT_ALLOWLISTS, allowed_tools, tool_specs_for
-from app.tools.schemas import STATE_CHANGING, ToolName, ToolProposal, ValidationFailure
+from app.tools.registry import (
+    AGENT_ALLOWLISTS,
+    allowed_tools,
+    is_implemented,
+    tool_specs_for,
+)
+from app.tools.schemas import (
+    STATE_CHANGING,
+    ToolName,
+    ToolProposal,
+    ValidationFailure,
+)
 
 pytestmark = pytest.mark.needs_db
 
@@ -48,6 +62,7 @@ async def make_executor(engine: AsyncEngine, settings: Settings):
             documents=DocumentRepository(session),
             chunks=ChunkRepository(session),
             audit=AuditRepository(session),
+            reminders=ReminderRepository(session),
             embedder=HashingEmbedder(384),
             settings=settings,
         )
@@ -181,7 +196,20 @@ async def test_a_state_change_without_an_idempotency_key_is_blocked(make_executo
     assert result.failure is ValidationFailure.MISSING_IDEMPOTENCY_KEY
 
 
-async def test_an_unimplemented_tool_names_its_phase(make_executor) -> None:
+def test_every_declared_tool_is_now_implemented() -> None:
+    """Phase 7 closed the gap between what is declared and what runs.
+
+    The registry used to gate five tools ahead of their phase. If a tool is
+    ever declared again without an implementation, this fails rather than the
+    agent discovering it at runtime.
+    """
+    assert set(registry.IMPLEMENTED) == set(ToolName)
+    assert all(is_implemented(tool) for tool in ToolName)
+
+
+async def test_a_tool_gated_ahead_of_the_phase_is_still_refused(make_executor, monkeypatch) -> None:
+    """The not-implemented guard itself still works, for the next tool added."""
+    monkeypatch.setitem(registry.IMPLEMENTED, ToolName.TASK_STATS, 99)
     executor, _, _ = await make_executor()
     result = await executor.execute(
         ToolProposal(tool="task_stats", arguments={"metric": "overdue_count"}, agent="analysis")
@@ -316,3 +344,231 @@ async def test_one_user_cannot_read_another_users_documents(make_executor) -> No
     )
     assert mine.output["chunks"], "the owner should find their own chunk"
     assert theirs.output["chunks"] == [], "another user must see nothing"
+
+
+# --- phase 7: the rest of the tool layer ----------------------------------
+
+
+async def _make_task(executor: ToolExecutor, title: str = "Review the lease", **extra):
+    result = await executor.execute(
+        ToolProposal(
+            tool="create_task",
+            arguments={"title": title, **extra},
+            agent="task",
+            idempotency_key=uuid.uuid4().hex,
+        )
+    )
+    assert result.ok, result.error
+    return result.output
+
+
+async def test_update_task_changes_only_the_fields_it_names(make_executor) -> None:
+    executor, _, session = await make_executor()
+    created = await _make_task(executor, notes="original notes")
+
+    result = await executor.execute(
+        ToolProposal(
+            tool="update_task",
+            arguments={"task_id": created["task_id"], "status": "done"},
+            agent="task",
+            idempotency_key=uuid.uuid4().hex,
+        )
+    )
+    assert result.ok, result.error
+    assert result.output["status"] == "done"
+    # The notes were never mentioned, so they survive.
+    assert result.output["notes"] == "original notes"
+    assert result.output["title"] == created["title"]
+    await session.commit()
+
+
+async def test_update_task_refuses_a_task_that_is_not_yours(make_executor) -> None:
+    mine, _, _ = await make_executor()
+    theirs, _, other_session = await make_executor()
+    created = await _make_task(theirs)
+    await other_session.commit()
+
+    result = await mine.execute(
+        ToolProposal(
+            tool="update_task",
+            arguments={"task_id": created["task_id"], "status": "done"},
+            agent="task",
+            idempotency_key=uuid.uuid4().hex,
+        )
+    )
+    assert not result.ok
+    assert "belongs to you" in (result.error or "")
+
+
+async def test_list_tasks_filters_by_status(make_executor) -> None:
+    executor, _, session = await make_executor()
+    await _make_task(executor, title="Still open")
+    done = await _make_task(executor, title="Already done")
+    await executor.execute(
+        ToolProposal(
+            tool="update_task",
+            arguments={"task_id": done["task_id"], "status": "done"},
+            agent="task",
+            idempotency_key=uuid.uuid4().hex,
+        )
+    )
+
+    result = await executor.execute(
+        ToolProposal(tool="list_tasks", arguments={"status": "open"}, agent="task")
+    )
+    assert result.ok, result.error
+    titles = [t["title"] for t in result.output["tasks"]]
+    assert titles == ["Still open"]
+    assert result.output["count"] == 1
+    await session.commit()
+
+
+async def test_set_reminder_attaches_to_an_existing_task(make_executor) -> None:
+    executor, user_id, session = await make_executor()
+    created = await _make_task(executor)
+    when = datetime.now(UTC) + timedelta(days=1)
+
+    result = await executor.execute(
+        ToolProposal(
+            tool="set_reminder",
+            arguments={"task_id": created["task_id"], "remind_at": when.isoformat()},
+            agent="task",
+            idempotency_key=uuid.uuid4().hex,
+        )
+    )
+    assert result.ok, result.error
+    assert result.output["task_id"] == created["task_id"]
+
+    rows = await ReminderRepository(session).for_task(user_id, uuid.UUID(created["task_id"]))
+    assert len(rows) == 1
+    await session.commit()
+
+
+async def test_set_reminder_refuses_an_unknown_task(make_executor) -> None:
+    executor, _, _ = await make_executor()
+    result = await executor.execute(
+        ToolProposal(
+            tool="set_reminder",
+            arguments={
+                "task_id": str(uuid.uuid4()),
+                "remind_at": (datetime.now(UTC) + timedelta(days=1)).isoformat(),
+            },
+            agent="task",
+            idempotency_key=uuid.uuid4().hex,
+        )
+    )
+    assert not result.ok
+    assert "belongs to you" in (result.error or "")
+
+
+async def test_task_stats_counts_are_computed_in_sql(make_executor) -> None:
+    executor, _, session = await make_executor()
+    await _make_task(executor, title="One")
+    second = await _make_task(executor, title="Two")
+    await executor.execute(
+        ToolProposal(
+            tool="update_task",
+            arguments={"task_id": second["task_id"], "status": "done"},
+            agent="task",
+            idempotency_key=uuid.uuid4().hex,
+        )
+    )
+
+    result = await executor.execute(
+        ToolProposal(tool="task_stats", arguments={"metric": "count_by_status"}, agent="analysis")
+    )
+    assert result.ok, result.error
+    assert result.output["buckets"] == {"open": 1, "done": 1}
+    assert result.output["total"] == 2
+    await session.commit()
+
+
+async def test_task_stats_counts_only_overdue_open_work(make_executor) -> None:
+    executor, _, session = await make_executor()
+    await _make_task(
+        executor, title="Overdue", due_at=(datetime.now(UTC) - timedelta(days=2)).isoformat()
+    )
+    await _make_task(
+        executor, title="Future", due_at=(datetime.now(UTC) + timedelta(days=2)).isoformat()
+    )
+
+    result = await executor.execute(
+        ToolProposal(tool="task_stats", arguments={"metric": "overdue_count"}, agent="analysis")
+    )
+    assert result.ok, result.error
+    assert result.output["buckets"] == {"overdue": 1}
+    await session.commit()
+
+
+async def test_task_stats_is_scoped_to_the_caller(make_executor) -> None:
+    mine, _, _ = await make_executor()
+    theirs, _, other_session = await make_executor()
+    await _make_task(theirs, title="Not mine")
+    await other_session.commit()
+
+    result = await mine.execute(
+        ToolProposal(tool="task_stats", arguments={"metric": "count_by_status"}, agent="analysis")
+    )
+    assert result.ok, result.error
+    assert result.output["total"] == 0
+
+
+async def test_compare_documents_needs_evidence_on_both_sides(make_executor) -> None:
+    executor, user_id, session = await make_executor()
+    from app.db.models import Document
+
+    embedder = HashingEmbedder(384)
+    made = []
+    for name, body in (
+        ("lease-a.md", "Rent is 45,000 payable monthly in advance."),
+        ("lease-b.md", "Rent is 52,000 payable quarterly in advance."),
+    ):
+        document = Document(
+            user_id=user_id,
+            filename=name,
+            suffix=".md",
+            byte_size=len(body),
+            sha256=uuid.uuid4().hex,
+            stored_path=f"/tmp/{name}",
+            status="ready",
+        )
+        session.add(document)
+        await session.flush()
+        session.add(
+            Chunk(
+                document_id=document.id,
+                user_id=user_id,
+                ordinal=0,
+                text=body,
+                page_number=1,
+                embedding=await embedder.embed_one(body),
+            )
+        )
+        made.append(document.id)
+    await session.commit()
+
+    result = await executor.execute(
+        ToolProposal(
+            tool="compare_documents",
+            arguments={"doc_a": str(made[0]), "doc_b": str(made[1]), "aspect": "rent"},
+            agent="analysis",
+        )
+    )
+    assert result.ok, result.error
+    assert result.output["evidence_sufficient"] is True
+    assert result.output["left"]["document_name"] == "lease-a.md"
+    assert result.output["right"]["document_name"] == "lease-b.md"
+    assert result.output["left"]["passages"] and result.output["right"]["passages"]
+
+
+async def test_compare_documents_refuses_a_document_that_is_not_yours(make_executor) -> None:
+    executor, _, _ = await make_executor()
+    result = await executor.execute(
+        ToolProposal(
+            tool="compare_documents",
+            arguments={"doc_a": str(uuid.uuid4()), "doc_b": str(uuid.uuid4())},
+            agent="analysis",
+        )
+    )
+    assert not result.ok
+    assert "belongs to you" in (result.error or "")

@@ -163,9 +163,7 @@ class Agent[ResultT: BaseModel](abc.ABC):
             # One agent failing must not take the request with it. The plan
             # has other steps, and a partial result reported honestly is worth
             # more than a 500.
-            log.warning(
-                "agent_failed", agent=self.name, error=f"{type(exc).__name__}: {exc}"
-            )
+            log.warning("agent_failed", agent=self.name, error=f"{type(exc).__name__}: {exc}")
             return AgentOutcome(
                 agent=self.name,
                 result=None,

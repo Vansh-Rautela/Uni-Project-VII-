@@ -1,0 +1,43 @@
+id: analysis_reports_real_task_counts
+description: >
+  The Analysis agent works on concrete data, not on its own arithmetic. The
+  first turn creates a task; the second asks for a count. The aggregate is
+  computed in SQL by task_stats before the agent is called, so the figure the
+  agent reports is one the database produced and can be checked against.
+tags: [analysis, tools, statistics, phase7]
+
+turns:
+  - user: "Add a task to renew the insurance policy."
+    llm:
+      - routing: [task]
+      - agent:
+          task:
+            proposals:
+              - tool: create_task
+                title: "Renew the insurance policy"
+            message: "Added a task to renew the insurance policy."
+    expect:
+      agents: [task]
+      tools:
+        - name: create_task
+          args: {title: "Renew the insurance policy"}
+
+  - user: "How many open tasks do I have?"
+    llm:
+      - routing: [analysis]
+      - agent:
+          analysis:
+            findings: ["You have 1 open task."]
+    expect:
+      intent: analyse_tasks
+      agents: [analysis]
+      tools:
+        - name: task_stats
+          args: {metric: count_by_status}
+      response_contains: ["1 open task"]
+
+expect_db:
+  task_count: 1
+  tasks:
+    - title: "Renew the insurance policy"
+      status: open

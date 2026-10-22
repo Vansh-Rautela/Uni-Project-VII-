@@ -1,9 +1,9 @@
 # Evaluation report
 
-**Run** `20261007T041119Z-bc9a32`  
-**Phase** 3  
+**Run** `20261022T144832Z-230563`  
+**Phase** 7  
 **Mode** real NLP models + real embedder; scripted FakeLLM for answer drafting  
-**Commit** `7bc49dcdf6b390a9ec794c3a14338217451553b1`  
+**Commit** `8e6974dbfea95730a92d41306506b5de262b2d40`  
 **Embedder** `sentence-transformers:BAAI/bge-small-en-v1.5`  
 **Ablation** full (diff: `{'nlp_intent_variant': 'finetuned'}`)
 
@@ -11,10 +11,10 @@ Every number below comes from this run. Nothing is estimated.
 
 ## Summary
 
-- Scenarios: **7/7 passed**
-- Turns: 8
-- Latency: p50 180.1 ms, p95 241.7 ms
-- Tokens: 13 in, 13 out
+- Scenarios: **9/9 passed**
+- Turns: 11
+- Latency: p50 316.0 ms, p95 2468.9 ms
+- Tokens: 20 in, 20 out
 
 > Latency and token counts are from `FakeLLM`, so they measure the system's own overhead, not model inference. Live-model numbers are a separate run.
 
@@ -22,16 +22,16 @@ Every number below comes from this run. Nothing is estimated.
 
 | Metric | Result | What it measures |
 | --- | --- | --- |
-| NLP — intent | 100% (6/6) | Intent accuracy against the labelled expectation |
+| NLP — intent | 100% (7/7) | Intent accuracy against the labelled expectation |
 | NLP — entities | — not asserted by any scenario | Entity-level F1 |
-| Agent routing | 100% (6/6) | Correct agent chosen for the turn |
-| Tool selection | 100% (6/6) | Correct tools called, in order |
-| Tool parameters | 100% (5/5) | Correct arguments passed to each tool |
+| Agent routing | 100% (9/9) | Correct agent chosen for the turn |
+| Tool selection | 100% (9/9) | Correct tools called, in order |
+| Tool parameters | 100% (10/10) | Correct arguments passed to each tool |
 | Tool validation | — not asserted by any scenario | Bad proposals rejected by the validator |
 | Grounding behaviour | 100% (5/5) | Answered with citations, or declined |
-| Response content | 100% (11/11) | Required content present, forbidden absent |
+| Response content | 100% (13/13) | Required content present, forbidden absent |
 | Clarification | 100% (1/1) | Ambiguous input produced a question |
-| Workflow success | 100% (8/8) | Final database state matches |
+| Workflow success | 100% (13/13) | Final database state matches |
 
 ## Scenarios
 
@@ -179,3 +179,53 @@ A question with nothing to do with the user's documents. The fine-tuned classifi
 **Final database state**
 
 - `ok` final_db_state
+
+### PASS — multi_step_task_and_reminder `multi_step` `tools` `chaining` `reminders` `phase7`
+
+The Phase 7 gate: one instruction that needs three steps -- find the deadline in a document, create a task from it, and attach a reminder to that task. The reminder is the part that could not work before: its task_id is not something the agent can know, because the task does not exist until the executor creates it. The plan executor chains the id from the create step's result.
+
+
+**Turn 1** — Add a task to submit the signed acceptance certificate and remind me the day before.
+
+> Added the task and set a reminder for the day before.  The signed acceptance certificate is due on 14 November 2026 [1].  Sources: [1] vendor-notice.md p.1
+
+- `ok` routing — got ['knowledge', 'task']
+- `ok` tool_selection
+- `ok` tool_parameters — search_documents
+- `ok` tool_parameters — create_task
+- `ok` tool_parameters — set_reminder
+- `ok` response_content — missing 'reminder'
+
+**Final database state**
+
+- `ok` final_db_state
+- `ok` final_db_state — Submit the signed acceptance certificate
+- `ok` final_db_state
+
+### PASS — analysis_reports_real_task_counts `analysis` `tools` `statistics` `phase7`
+
+The Analysis agent works on concrete data, not on its own arithmetic. The first turn creates a task; the second asks for a count. The aggregate is computed in SQL by task_stats before the agent is called, so the figure the agent reports is one the database produced and can be checked against.
+
+
+**Turn 1** — Add a task to renew the insurance policy.
+
+> Added a task: "Renew the insurance policy".
+
+- `ok` routing — got ['task']
+- `ok` tool_selection
+- `ok` tool_parameters — create_task
+
+**Turn 2** — How many open tasks do I have?
+
+> - You have 1 open task.
+
+- `ok` intent
+- `ok` routing — got ['analysis']
+- `ok` tool_selection
+- `ok` tool_parameters — task_stats
+- `ok` response_content — missing '1 open task'
+
+**Final database state**
+
+- `ok` final_db_state
+- `ok` final_db_state — Renew the insurance policy

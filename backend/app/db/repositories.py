@@ -11,7 +11,7 @@ The repositories are deliberately thin: they hold queries, not decisions.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import sqlalchemy as sa
@@ -22,6 +22,7 @@ from app.db.models import (
     Document,
     LongTermMemory,
     Message,
+    Reminder,
     Session,
     Task,
     ToolAuditLog,
@@ -277,6 +278,80 @@ class TaskRepository:
             query = query.where(Task.due_at.is_not(None), Task.due_at <= due_before)
         result = await self.db.execute(
             query.order_by(Task.due_at.nulls_last(), Task.created_at.desc()).limit(limit)
+        )
+        return list(result.scalars().all())
+
+    async def update(self, user_id: uuid.UUID, task_id: uuid.UUID, **fields: Any) -> Task | None:
+        """Apply only the fields the caller actually set.
+
+        ``update_task`` leaves unmentioned fields alone, so a model that
+        changes the status cannot blank the notes by omission.
+        """
+        task = await self.get(user_id, task_id)
+        if task is None:
+            return None
+        for name, value in fields.items():
+            if value is not None:
+                setattr(task, name, value)
+        await self.db.flush()
+        return task
+
+    async def stats(self, user_id: uuid.UUID, metric: str, now: datetime) -> dict[str, int]:
+        """Fixed aggregates, computed in SQL. Section 8: no model does arithmetic."""
+        mine = Task.user_id == user_id
+        if metric == "count_by_status":
+            column = Task.status
+        elif metric == "count_by_priority":
+            column = Task.priority
+        elif metric == "overdue_count":
+            result = await self.db.execute(
+                sa.select(sa.func.count())
+                .select_from(Task)
+                .where(
+                    mine,
+                    Task.due_at.is_not(None),
+                    Task.due_at < now,
+                    Task.status.in_(("open", "in_progress")),
+                )
+            )
+            return {"overdue": int(result.scalar_one())}
+        elif metric == "due_this_week":
+            result = await self.db.execute(
+                sa.select(sa.func.count())
+                .select_from(Task)
+                .where(
+                    mine,
+                    Task.due_at.is_not(None),
+                    Task.due_at >= now,
+                    Task.due_at < now + timedelta(days=7),
+                    Task.status.in_(("open", "in_progress")),
+                )
+            )
+            return {"due_this_week": int(result.scalar_one())}
+        else:  # pragma: no cover - the schema's Literal already blocks this
+            raise ValueError(f"unknown metric {metric!r}")
+
+        rows = await self.db.execute(
+            sa.select(column, sa.func.count()).where(mine).group_by(column)
+        )
+        return {str(key): int(count) for key, count in rows.all()}
+
+
+class ReminderRepository:
+    def __init__(self, db: AsyncSession) -> None:
+        self.db = db
+
+    async def create(self, user_id: uuid.UUID, task_id: uuid.UUID, remind_at: datetime) -> Reminder:
+        reminder = Reminder(user_id=user_id, task_id=task_id, remind_at=remind_at)
+        self.db.add(reminder)
+        await self.db.flush()
+        return reminder
+
+    async def for_task(self, user_id: uuid.UUID, task_id: uuid.UUID) -> list[Reminder]:
+        result = await self.db.execute(
+            sa.select(Reminder)
+            .where(Reminder.user_id == user_id, Reminder.task_id == task_id)
+            .order_by(Reminder.remind_at)
         )
         return list(result.scalars().all())
 

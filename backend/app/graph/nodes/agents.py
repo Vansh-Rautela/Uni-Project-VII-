@@ -14,10 +14,15 @@ Two rules hold throughout:
 * **The agent proposes, the executor acts.** Every state change goes through
   the validator and the deterministic executor, which enforces the agent's
   allowlist regardless of what the agent asked for.
+* **Steps chain through ids the executor produced, not ids the model
+  invented.** A reminder for a task created earlier in the same request takes
+  its ``task_id`` from the create step's *result* (DECISIONS #82). The model
+  cannot know that id, so asking it to supply one would invite a guess.
 """
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 from app.agents.base import AgentContext
@@ -28,6 +33,12 @@ from app.tools.schemas import ToolName, ToolProposal
 
 #: Agents that read documents before they do anything else.
 RETRIEVING_AGENTS = ("knowledge", "analysis")
+
+#: Intents whose evidence is the task table, not the document corpus. The
+#: Analysis agent skips retrieval for these: searching documents for "how many
+#: open tasks do I have" costs an embedding round-trip and can only put
+#: irrelevant passages in front of the agent (DECISIONS #84).
+TASK_DATA_INTENTS = frozenset({"analyse_tasks", "list_tasks"})
 
 
 def _citations(chunks: list[dict[str, Any]]) -> list[Citation]:
@@ -43,8 +54,36 @@ def _citations(chunks: list[dict[str, Any]]) -> list[Citation]:
     ]
 
 
+#: What an agent writes when it means "the task this request just created".
+LAST_CREATED = "$last_created"
+
+
+def resolve_task_id(raw: str | None, created: list[str]) -> tuple[str, bool]:
+    """Turn whatever the agent wrote into a task id the executor can use.
+
+    A real UUID is honoured as-is -- the agent is shown the user's existing
+    tasks and may legitimately name one. Anything else (the sentinel, a blank,
+    a title it echoed back) falls through to the task this request created,
+    because that is the only id the agent could not have known. Returns the id
+    and whether it was substituted, so the trace can show the substitution.
+    """
+    if raw:
+        try:
+            uuid.UUID(raw)
+        except (ValueError, AttributeError, TypeError):
+            pass
+        else:
+            return raw, False
+    return (created[-1] if created else ""), bool(created)
+
+
 def to_tool_proposal(
-    proposal: TaskProposal, *, request_id: str, index: int, source: dict[str, Any] | None
+    proposal: TaskProposal,
+    *,
+    request_id: str,
+    index: int,
+    source: dict[str, Any] | None,
+    created_task_ids: list[str] | None = None,
 ) -> ToolProposal:
     """A typed task proposal becomes a tool proposal the executor can validate.
 
@@ -64,7 +103,8 @@ def to_tool_proposal(
             arguments["source_document_id"] = source["document_id"]
             arguments["source_chunk_id"] = source["chunk_id"]
     elif proposal.tool == ToolName.UPDATE_TASK.value:
-        arguments = {"task_id": proposal.task_id or ""}
+        task_id, _ = resolve_task_id(proposal.task_id, created_task_ids or [])
+        arguments = {"task_id": task_id}
         for field in ("title", "status", "priority", "notes"):
             value = getattr(proposal, field, None)
             if value:
@@ -72,7 +112,8 @@ def to_tool_proposal(
         if proposal.due_at:
             arguments["due_at"] = proposal.due_at
     elif proposal.tool == ToolName.SET_REMINDER.value:
-        arguments = {"task_id": proposal.task_id or "", "remind_at": proposal.remind_at or ""}
+        task_id, _ = resolve_task_id(proposal.task_id, created_task_ids or [])
+        arguments = {"task_id": task_id, "remind_at": proposal.remind_at or ""}
     elif proposal.tool == ToolName.LIST_TASKS.value:
         arguments = {}
         if proposal.status:
@@ -123,6 +164,9 @@ def make_run_agents(deps: GraphDeps) -> NodeFn:
         updates: dict[str, Any] = {}
         retrieved: list[dict[str, Any]] = []
         prior: dict[str, Any] = {}
+        #: Ids the executor produced in this request, in creation order. A
+        #: later step chains off these rather than off a model-supplied id.
+        created_task_ids: list[str] = []
 
         for index, step in enumerate(plan.steps):
             agent = deps.team.by_name(step.agent)
@@ -142,7 +186,10 @@ def make_run_agents(deps: GraphDeps) -> NodeFn:
             )
 
             # --- retrieve, for the agents that read documents -------------
-            if step.agent in RETRIEVING_AGENTS and not retrieved:
+            reads_documents = step.agent in RETRIEVING_AGENTS and not (
+                step.agent == "analysis" and analysis and analysis.intent in TASK_DATA_INTENTS
+            )
+            if reads_documents and not retrieved:
                 search = ToolProposal(
                     tool=ToolName.SEARCH_DOCUMENTS.value,
                     arguments={"query": instruction, "k": deps.settings.rag.retrieval_k},
@@ -191,13 +238,47 @@ def make_run_agents(deps: GraphDeps) -> NodeFn:
                     )
                     continue
 
+            # --- concrete data, for the agent that analyses it ------------
+            # The Analysis agent reports numbers; it does not compute them.
+            # The aggregate is fetched here, deterministically, so a finding
+            # can only ever restate a figure SQL produced (DECISIONS #83).
+            if step.agent == "analysis" and (analysis and analysis.intent == "analyse_tasks"):
+                stats_proposal = ToolProposal(
+                    tool=ToolName.TASK_STATS.value,
+                    arguments={"metric": "count_by_status"},
+                    agent="analysis",
+                )
+                stats_result = await executor.execute(stats_proposal)
+                proposals.append(stats_proposal)
+                results.append(stats_result)
+                events.append(
+                    TraceEvent(
+                        stage="tools",
+                        agent="analysis",
+                        status="ok" if stats_result.ok else "error",
+                        summary=(
+                            f"task_stats -> {(stats_result.output or {}).get('total', 0)} task(s)"
+                            if stats_result.ok
+                            else f"task_stats failed: {stats_result.error}"
+                        ),
+                        latency_ms=stats_result.latency_ms,
+                        detail={"result": stats_result.output},
+                    )
+                )
+
             # --- existing tasks, for the agent that changes them ----------
             extra: dict[str, Any] = {
                 "normalised_times": [
                     t.model_dump() for t in (analysis.normalised_times if analysis else [])
                 ]
             }
+            if step.agent == "analysis":
+                for earlier in reversed(results):
+                    if earlier.tool == ToolName.TASK_STATS.value and earlier.ok:
+                        extra["task_stats"] = earlier.output
+                        break
             if step.agent == "task":
+                extra["created_this_request"] = list(created_task_ids)
                 existing = await deps.tasks.list_all(deps.user_id, limit=25)
                 extra["existing_tasks"] = [
                     {"id": str(t.id), "title": t.title, "status": t.status} for t in existing
@@ -244,8 +325,17 @@ def make_run_agents(deps: GraphDeps) -> NodeFn:
                         request_id=deps.request_id,
                         index=index * 10 + offset,
                         source=source,
+                        created_task_ids=created_task_ids,
                     )
+                    chained = tool_proposal.tool in {
+                        ToolName.UPDATE_TASK.value,
+                        ToolName.SET_REMINDER.value,
+                    } and tool_proposal.arguments.get("task_id") != (proposed.task_id or "")
                     tool_result = await executor.execute(tool_proposal)
+                    if tool_result.ok and tool_proposal.tool == ToolName.CREATE_TASK.value:
+                        new_id = (tool_result.output or {}).get("task_id")
+                        if new_id:
+                            created_task_ids.append(str(new_id))
                     proposals.append(tool_proposal)
                     results.append(tool_result)
                     events.append(
@@ -266,6 +356,7 @@ def make_run_agents(deps: GraphDeps) -> NodeFn:
                                 "failure": (
                                     str(tool_result.failure) if tool_result.failure else None
                                 ),
+                                "chained_from_earlier_step": chained,
                                 "result": tool_result.output,
                             },
                         )

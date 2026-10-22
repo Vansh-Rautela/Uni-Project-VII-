@@ -1,9 +1,9 @@
 {
   "metadata": {
-    "run_id": "20261007T041119Z-bc9a32",
-    "started_at": "2026-10-07T04:11:30.558129+00:00",
-    "git_sha": "7bc49dcdf6b390a9ec794c3a14338217451553b1",
-    "phase": 3,
+    "run_id": "20261022T144832Z-230563",
+    "started_at": "2026-10-22T14:48:52.646343+00:00",
+    "git_sha": "8e6974dbfea95730a92d41306506b5de262b2d40",
+    "phase": 7,
     "mode": "real NLP models + real embedder; scripted FakeLLM for answer drafting",
     "ablation": "full",
     "ablation_diff": {
@@ -14,11 +14,11 @@
   },
   "summary": {
     "scenarios": {
-      "total": 7,
-      "passed": 7,
+      "total": 9,
+      "passed": 9,
       "errored": 0
     },
-    "turns": 8,
+    "turns": 11,
     "checks": {
       "clarification": {
         "passed": 1,
@@ -26,8 +26,8 @@
         "not_applicable": 0
       },
       "final_db_state": {
-        "passed": 8,
-        "total": 8,
+        "passed": 13,
+        "total": 13,
         "not_applicable": 0
       },
       "grounding_behaviour": {
@@ -36,49 +36,49 @@
         "not_applicable": 0
       },
       "intent": {
-        "passed": 6,
-        "total": 6,
+        "passed": 7,
+        "total": 7,
         "not_applicable": 0
       },
       "response_content": {
-        "passed": 11,
-        "total": 11,
+        "passed": 13,
+        "total": 13,
         "not_applicable": 0
       },
       "routing": {
-        "passed": 6,
-        "total": 6,
+        "passed": 9,
+        "total": 9,
         "not_applicable": 0
       },
       "tool_parameters": {
-        "passed": 5,
-        "total": 5,
+        "passed": 10,
+        "total": 10,
         "not_applicable": 0
       },
       "tool_selection": {
-        "passed": 6,
-        "total": 6,
+        "passed": 9,
+        "total": 9,
         "not_applicable": 0
       }
     },
     "check_rates_rendered": {
       "clarification": "100% (1/1)",
-      "final_db_state": "100% (8/8)",
+      "final_db_state": "100% (13/13)",
       "grounding_behaviour": "100% (5/5)",
-      "intent": "100% (6/6)",
-      "response_content": "100% (11/11)",
-      "routing": "100% (6/6)",
-      "tool_parameters": "100% (5/5)",
-      "tool_selection": "100% (6/6)"
+      "intent": "100% (7/7)",
+      "response_content": "100% (13/13)",
+      "routing": "100% (9/9)",
+      "tool_parameters": "100% (10/10)",
+      "tool_selection": "100% (9/9)"
     },
     "latency_ms": {
-      "p50": 180.1,
-      "p95": 241.7,
-      "mean": 168.4
+      "p50": 316.0,
+      "p95": 2468.9,
+      "mean": 489.6
     },
     "tokens": {
-      "input": 13,
-      "output": 13
+      "input": 20,
+      "output": 20
     }
   },
   "scenarios": [
@@ -128,7 +128,7 @@
               "detail": "missing '14th'"
             }
           ],
-          "latency_ms": 241.73352000002524,
+          "latency_ms": 411.63561000030313,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -191,7 +191,7 @@
               "detail": "missing 'could not find support'"
             }
           ],
-          "latency_ms": 180.86700100002417,
+          "latency_ms": 284.3416979999347,
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null
@@ -254,7 +254,7 @@
               "detail": "missing 'Deliver the compliance report'"
             }
           ],
-          "latency_ms": 192.48864199994387,
+          "latency_ms": 355.7245819997661,
           "input_tokens": 3,
           "output_tokens": 3,
           "error": null
@@ -311,7 +311,7 @@
               "detail": "missing '45,000'"
             }
           ],
-          "latency_ms": 165.05943000004208,
+          "latency_ms": 315.5046020001464,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -338,7 +338,7 @@
               "detail": "missing 'first day'"
             }
           ],
-          "latency_ms": 82.32970899996417,
+          "latency_ms": 119.37740399980612,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -405,7 +405,7 @@
               "detail": "unexpectedly present: '9931'"
             }
           ],
-          "latency_ms": 180.0779520000333,
+          "latency_ms": 333.9791920002426,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -463,7 +463,7 @@
               "detail": ""
             }
           ],
-          "latency_ms": 154.10946000008607,
+          "latency_ms": 285.8219539998572,
           "input_tokens": 0,
           "output_tokens": 0,
           "error": null
@@ -511,7 +511,7 @@
               "detail": "unexpectedly present: 'Paris'"
             }
           ],
-          "latency_ms": 150.79997500004083,
+          "latency_ms": 316.0245379999651,
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null
@@ -522,6 +522,170 @@
           "name": "final_db_state",
           "outcome": "pass",
           "detail": ""
+        }
+      ],
+      "error": null,
+      "passed": true
+    },
+    {
+      "scenario_id": "multi_step_task_and_reminder",
+      "description": "The Phase 7 gate: one instruction that needs three steps -- find the deadline in a document, create a task from it, and attach a reminder to that task. The reminder is the part that could not work before: its task_id is not something the agent can know, because the task does not exist until the executor creates it. The plan executor chains the id from the create step's result.\n",
+      "tags": [
+        "multi_step",
+        "tools",
+        "chaining",
+        "reminders",
+        "phase7"
+      ],
+      "turns": [
+        {
+          "scenario_id": "multi_step_task_and_reminder",
+          "turn_index": 0,
+          "user": "Add a task to submit the signed acceptance certificate and remind me the day before.",
+          "response": "Added the task and set a reminder for the day before.\n\nThe signed acceptance certificate is due on 14 November 2026 [1].\n\nSources: [1] vendor-notice.md p.1",
+          "checks": [
+            {
+              "name": "routing",
+              "outcome": "pass",
+              "detail": "got ['knowledge', 'task']"
+            },
+            {
+              "name": "tool_selection",
+              "outcome": "pass",
+              "detail": ""
+            },
+            {
+              "name": "tool_parameters",
+              "outcome": "pass",
+              "detail": "search_documents"
+            },
+            {
+              "name": "tool_parameters",
+              "outcome": "pass",
+              "detail": "create_task"
+            },
+            {
+              "name": "tool_parameters",
+              "outcome": "pass",
+              "detail": "set_reminder"
+            },
+            {
+              "name": "response_content",
+              "outcome": "pass",
+              "detail": "missing 'reminder'"
+            }
+          ],
+          "latency_ms": 2468.9110049998817,
+          "input_tokens": 3,
+          "output_tokens": 3,
+          "error": null
+        }
+      ],
+      "db_checks": [
+        {
+          "name": "final_db_state",
+          "outcome": "pass",
+          "detail": ""
+        },
+        {
+          "name": "final_db_state",
+          "outcome": "pass",
+          "detail": "Submit the signed acceptance certificate"
+        },
+        {
+          "name": "final_db_state",
+          "outcome": "pass",
+          "detail": ""
+        }
+      ],
+      "error": null,
+      "passed": true
+    },
+    {
+      "scenario_id": "analysis_reports_real_task_counts",
+      "description": "The Analysis agent works on concrete data, not on its own arithmetic. The first turn creates a task; the second asks for a count. The aggregate is computed in SQL by task_stats before the agent is called, so the figure the agent reports is one the database produced and can be checked against.\n",
+      "tags": [
+        "analysis",
+        "tools",
+        "statistics",
+        "phase7"
+      ],
+      "turns": [
+        {
+          "scenario_id": "analysis_reports_real_task_counts",
+          "turn_index": 0,
+          "user": "Add a task to renew the insurance policy.",
+          "response": "Added a task: \"Renew the insurance policy\".",
+          "checks": [
+            {
+              "name": "routing",
+              "outcome": "pass",
+              "detail": "got ['task']"
+            },
+            {
+              "name": "tool_selection",
+              "outcome": "pass",
+              "detail": ""
+            },
+            {
+              "name": "tool_parameters",
+              "outcome": "pass",
+              "detail": "create_task"
+            }
+          ],
+          "latency_ms": 359.62281899992377,
+          "input_tokens": 2,
+          "output_tokens": 2,
+          "error": null
+        },
+        {
+          "scenario_id": "analysis_reports_real_task_counts",
+          "turn_index": 1,
+          "user": "How many open tasks do I have?",
+          "response": "- You have 1 open task.",
+          "checks": [
+            {
+              "name": "intent",
+              "outcome": "pass",
+              "detail": ""
+            },
+            {
+              "name": "routing",
+              "outcome": "pass",
+              "detail": "got ['analysis']"
+            },
+            {
+              "name": "tool_selection",
+              "outcome": "pass",
+              "detail": ""
+            },
+            {
+              "name": "tool_parameters",
+              "outcome": "pass",
+              "detail": "task_stats"
+            },
+            {
+              "name": "response_content",
+              "outcome": "pass",
+              "detail": "missing '1 open task'"
+            }
+          ],
+          "latency_ms": 135.07697899967752,
+          "input_tokens": 2,
+          "output_tokens": 2,
+          "error": null
+        }
+      ],
+      "db_checks": [
+        {
+          "name": "final_db_state",
+          "outcome": "pass",
+          "detail": ""
+        },
+        {
+          "name": "final_db_state",
+          "outcome": "pass",
+          "detail": "Renew the insurance policy"
         }
       ],
       "error": null,
