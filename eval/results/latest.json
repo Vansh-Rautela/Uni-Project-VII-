@@ -1,8 +1,8 @@
 {
   "metadata": {
-    "run_id": "20261022T144832Z-230563",
-    "started_at": "2026-10-22T14:48:52.646343+00:00",
-    "git_sha": "8e6974dbfea95730a92d41306506b5de262b2d40",
+    "run_id": "20261022T145644Z-e2a88a",
+    "started_at": "2026-10-22T14:57:04.811316+00:00",
+    "git_sha": "7c207aa960b2511bc59940c34f7d14f3e9109402",
     "phase": 7,
     "mode": "real NLP models + real embedder; scripted FakeLLM for answer drafting",
     "ablation": "full",
@@ -72,9 +72,9 @@
       "tool_selection": "100% (9/9)"
     },
     "latency_ms": {
-      "p50": 316.0,
-      "p95": 2468.9,
-      "mean": 489.6
+      "p50": 270.5,
+      "p95": 2381.6,
+      "mean": 472.2
     },
     "tokens": {
       "input": 20,
@@ -128,7 +128,7 @@
               "detail": "missing '14th'"
             }
           ],
-          "latency_ms": 411.63561000030313,
+          "latency_ms": 451.3312940002834,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -191,7 +191,7 @@
               "detail": "missing 'could not find support'"
             }
           ],
-          "latency_ms": 284.3416979999347,
+          "latency_ms": 358.4383419997721,
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null
@@ -254,7 +254,7 @@
               "detail": "missing 'Deliver the compliance report'"
             }
           ],
-          "latency_ms": 355.7245819997661,
+          "latency_ms": 334.92173100012224,
           "input_tokens": 3,
           "output_tokens": 3,
           "error": null
@@ -311,7 +311,7 @@
               "detail": "missing '45,000'"
             }
           ],
-          "latency_ms": 315.5046020001464,
+          "latency_ms": 342.23760799977754,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -338,7 +338,7 @@
               "detail": "missing 'first day'"
             }
           ],
-          "latency_ms": 119.37740399980612,
+          "latency_ms": 135.25372200001584,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -405,7 +405,7 @@
               "detail": "unexpectedly present: '9931'"
             }
           ],
-          "latency_ms": 333.9791920002426,
+          "latency_ms": 263.83440600011454,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -463,7 +463,7 @@
               "detail": ""
             }
           ],
-          "latency_ms": 285.8219539998572,
+          "latency_ms": 262.53421100000196,
           "input_tokens": 0,
           "output_tokens": 0,
           "error": null
@@ -511,7 +511,7 @@
               "detail": "unexpectedly present: 'Paris'"
             }
           ],
-          "latency_ms": 316.0245379999651,
+          "latency_ms": 262.91921800020646,
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null
@@ -575,7 +575,7 @@
               "detail": "missing 'reminder'"
             }
           ],
-          "latency_ms": 2468.9110049998817,
+          "latency_ms": 2381.5988679998554,
           "input_tokens": 3,
           "output_tokens": 3,
           "error": null
@@ -633,7 +633,7 @@
               "detail": "create_task"
             }
           ],
-          "latency_ms": 359.62281899992377,
+          "latency_ms": 270.48379000007117,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -670,7 +670,7 @@
               "detail": "missing '1 open task'"
             }
           ],
-          "latency_ms": 135.07697899967752,
+          "latency_ms": 130.43518199992832,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null

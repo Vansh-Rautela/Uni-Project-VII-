@@ -1,0 +1,125 @@
+{
+  "summary": {
+    "planted_defects": 7,
+    "detected": 7,
+    "detection_rate": 1.0,
+    "clean_controls": 4,
+    "false_positives": 0,
+    "false_positive_rate": 0.0,
+    "by_kind": {
+      "action": {
+        "detected": 4,
+        "total": 4
+      },
+      "citation": {
+        "detected": 1,
+        "total": 1
+      },
+      "claim": {
+        "detected": 2,
+        "total": 2
+      }
+    },
+    "known_misses": [
+      "claim: negates the passage (lexical checker cannot see this)"
+    ]
+  },
+  "cases": [
+    {
+      "name": "action: row matches the claim",
+      "kind": "action",
+      "defective": false,
+      "detected": false,
+      "correct": true,
+      "known_miss": false
+    },
+    {
+      "name": "action: claimed row was never written",
+      "kind": "action",
+      "defective": true,
+      "detected": true,
+      "correct": true,
+      "known_miss": false
+    },
+    {
+      "name": "action: stored field differs from the claim",
+      "kind": "action",
+      "defective": true,
+      "detected": true,
+      "correct": true,
+      "known_miss": false
+    },
+    {
+      "name": "action: update claimed a status it did not set",
+      "kind": "action",
+      "defective": true,
+      "detected": true,
+      "correct": true,
+      "known_miss": false
+    },
+    {
+      "name": "action: reminder is attached to its task",
+      "kind": "action",
+      "defective": false,
+      "detected": false,
+      "correct": true,
+      "known_miss": false
+    },
+    {
+      "name": "action: reminder was never attached",
+      "kind": "action",
+      "defective": true,
+      "detected": true,
+      "correct": true,
+      "known_miss": false
+    },
+    {
+      "name": "citation: points at a retrieved passage",
+      "kind": "citation",
+      "defective": false,
+      "detected": false,
+      "correct": true,
+      "known_miss": false
+    },
+    {
+      "name": "citation: fabricated, never retrieved",
+      "kind": "citation",
+      "defective": true,
+      "detected": true,
+      "correct": true,
+      "known_miss": false
+    },
+    {
+      "name": "claim: restates the passage",
+      "kind": "claim",
+      "defective": false,
+      "detected": false,
+      "correct": true,
+      "known_miss": false
+    },
+    {
+      "name": "claim: invented, no basis in the text",
+      "kind": "claim",
+      "defective": true,
+      "detected": true,
+      "correct": true,
+      "known_miss": false
+    },
+    {
+      "name": "claim: one sound sentence, one invented",
+      "kind": "claim",
+      "defective": true,
+      "detected": true,
+      "correct": true,
+      "known_miss": false
+    },
+    {
+      "name": "claim: negates the passage (lexical checker cannot see this)",
+      "kind": "claim",
+      "defective": true,
+      "detected": false,
+      "correct": false,
+      "known_miss": true
+    }
+  ]
+}

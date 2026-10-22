@@ -32,15 +32,32 @@ def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
 
         analysis = state.analysis_result
         knowledge = state.knowledge_result
+        report = state.verification_report
+        # Section 9's hard rule: a success is only ever reported on the back of
+        # a verification that passed. A report that was never produced
+        # (``not_run``) is not a pass, but it is also not a failure -- it is
+        # the ablation's doing, and the harness records which ran.
+        verification_rejected = report is not None and report.status == "fail"
+        actions_verified = report is None or report.actions_verified
+        grounding_rejected = verification_rejected and report is not None and not report.grounded
         answer: str | None = None
         # Citations belong to an answer, not to a decline. Attaching them to
         # "I could not find support" produced a response that cited sources
         # for a claim it had just refused to make.
-        answered_from_evidence = bool(
-            knowledge and knowledge.evidence_sufficient and knowledge.answer_draft
+        answered_from_evidence = (
+            bool(knowledge and knowledge.evidence_sufficient and knowledge.answer_draft)
+            and not grounding_rejected
         )
         if answered_from_evidence and knowledge is not None:
             answer = knowledge.answer_draft
+        elif grounding_rejected and knowledge is not None:
+            # The draft existed; verification found it unsupported by the
+            # passages it cited. Withholding it is the point of the check.
+            answer = (
+                "I drafted an answer but could not verify it against the passages "
+                "it cited, so I would rather not give it to you. "
+                f"({report.detail if report else 'grounding check failed'})"
+            )
         elif knowledge is not None:
             answer = (
                 "I could not find support for that in your uploaded documents, "
@@ -59,14 +76,22 @@ def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
         ]
         succeeded = [r for r in state_changes if r.ok and r.output]
         for result in state_changes:
-            if result.ok and result.output:
+            if result.ok and result.output and not actions_verified:
+                # The executor reported success; reading the row back did not
+                # confirm it. Saying "done" here is the failure mode stage 8
+                # exists to prevent.
+                action_lines.append(
+                    f"I attempted to {result.tool.replace('_', ' ')} but could not confirm "
+                    "it was saved. Please check before relying on it."
+                )
+            elif result.ok and result.output:
                 action_lines.append(_describe_action(result))
             else:
                 action_lines.append(
                     f"I could not {result.tool.replace('_', ' ')}: "
                     f"{result.error or 'the proposal was rejected'}."
                 )
-        if succeeded and state.task_message and len(succeeded) > 1:
+        if succeeded and actions_verified and state.task_message and len(succeeded) > 1:
             # Several actions at once read better as one sentence.
             action_lines = [state.task_message]
 
@@ -100,7 +125,12 @@ def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
                     stage="respond",
                     status="ok",
                     summary=f"{len(response)} chars, {len(citations)} citation(s)",
-                    detail={"declined": bool(knowledge and not knowledge.evidence_sufficient)},
+                    detail={
+                        "declined": bool(knowledge and not knowledge.evidence_sufficient),
+                        "verification": report.status if report else "absent",
+                        "withheld_for_grounding": grounding_rejected,
+                        "withheld_for_read_back": not actions_verified,
+                    },
                 )
             ],
         }

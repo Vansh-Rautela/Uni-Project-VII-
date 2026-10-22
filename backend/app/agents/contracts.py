@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import uuid
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -238,6 +238,19 @@ class VerificationReport(BaseModel):
     claim_verdicts: list[ClaimVerdict] = Field(default_factory=list)
     grounded: bool = False
     detail: str = ""
+
+    #: Marker written by the read-back renderer. Kept here so the response
+    #: node and the checks module cannot drift apart on the spelling.
+    MISMATCH: ClassVar[str] = "MISMATCH"
+
+    @property
+    def actions_verified(self) -> bool:
+        """Did every claimed state change match the stored row?
+
+        True when there was nothing to check: a request that changed no state
+        has no unverified action to withhold.
+        """
+        return not any(self.MISMATCH in line for line in self.action_checks)
 
 
 class Phase1Analysis(BaseModel):

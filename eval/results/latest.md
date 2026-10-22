@@ -1,9 +1,9 @@
 # Evaluation report
 
-**Run** `20261022T144832Z-230563`  
+**Run** `20261022T145644Z-e2a88a`  
 **Phase** 7  
 **Mode** real NLP models + real embedder; scripted FakeLLM for answer drafting  
-**Commit** `8e6974dbfea95730a92d41306506b5de262b2d40`  
+**Commit** `7c207aa960b2511bc59940c34f7d14f3e9109402`  
 **Embedder** `sentence-transformers:BAAI/bge-small-en-v1.5`  
 **Ablation** full (diff: `{'nlp_intent_variant': 'finetuned'}`)
 
@@ -13,7 +13,7 @@ Every number below comes from this run. Nothing is estimated.
 
 - Scenarios: **9/9 passed**
 - Turns: 11
-- Latency: p50 316.0 ms, p95 2468.9 ms
+- Latency: p50 270.5 ms, p95 2381.6 ms
 - Tokens: 20 in, 20 out
 
 > Latency and token counts are from `FakeLLM`, so they measure the system's own overhead, not model inference. Live-model numbers are a separate run.

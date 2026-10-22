@@ -800,3 +800,30 @@ Analysis agent was unconditionally a retrieving agent. For task-data intents
 the corpus cannot help, and retrieving anyway costs an embedding round-trip and
 puts irrelevant passages in front of the agent. Found by a scenario, not by
 inspection.
+
+## Phase 8 decisions
+
+**#85 — A failed state change is retried at most twice, and replay is safe.**
+Stage 8 returns `retry` only when a state-changing tool failed to *execute*
+(not when the validator rejected it: a schema error will fail identically on a
+second attempt). The retry edge goes back to the agents node. This is safe
+because the idempotency key is derived from the request and the step index, and
+the audit log only claims a key on a successful execution — so a step that
+already succeeded replays its stored result and a step that failed is free to
+try again.
+
+**#86 — `not_run` is not a pass, and the response node acts on the difference.**
+A request whose verification was disabled by an ablation must stay
+distinguishable from one that was checked and found sound; otherwise removing
+the check would look like an improvement. The response node withholds a success
+sentence only on an actual `fail`, and records which of the two reasons applied
+(`withheld_for_grounding`, `withheld_for_read_back`) in the trace.
+
+**#87 — The claim checker is lexical, and says so.**
+It measures how much of a sentence's content appears in the passages cited.
+That catches invention — a sentence with no basis in the retrieved text — and
+cannot catch contradiction, because a negated sentence shares nearly every word
+with the passage it contradicts. `make verify-eval` reports that case as a
+*known miss* rather than counting it as a failure, so the limit is measured
+rather than forgotten. Action read-back has no such limit: it compares a claim
+against the stored row, which is why it is the strongest check in the system.

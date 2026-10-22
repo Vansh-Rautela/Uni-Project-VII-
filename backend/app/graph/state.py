@@ -87,6 +87,10 @@ class AgentState(BaseModel):
 
     # verification and recovery
     verification_report: VerificationReport | None = None
+    #: How many times stage 8 has sent this request back to the agents.
+    #: Bounded by VerificationSettings.max_retries so a failing action
+    #: cannot loop forever.
+    verification_attempts: int = 0
     retry_count: int = 0
 
     # output

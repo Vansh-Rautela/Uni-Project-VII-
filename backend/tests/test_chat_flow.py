@@ -276,7 +276,9 @@ async def test_trace_reconstructs_the_whole_run(
     by_stage = {e["stage"]: e for e in body["events"]}
     assert by_stage["route"]["status"] == "ok"
     assert by_stage["route"]["agent"] == "supervisor"
-    assert by_stage["verify"]["status"] == "stub"
+    # Phase 8: verification runs for real. "not_run" would mean the ablation
+    # switched it off, which this request did not.
+    assert by_stage["verify"]["status"] in {"ok", "fail", "retry"}
     assert by_stage["respond"]["status"] == "ok"
 
     # Both tool calls are in the audit log with their proposals.

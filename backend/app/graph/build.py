@@ -39,6 +39,17 @@ STAGES = (
 )
 
 
+def _after_verification(state: AgentState) -> str:
+    """Send a failed state change back to the agents, at most twice.
+
+    The retry is safe because the idempotency key is derived from the request
+    and the step index: a step that already succeeded replays its stored
+    result instead of acting again (DECISIONS #85).
+    """
+    report = state.verification_report
+    return "agents" if report is not None and report.status == "retry" else "respond"
+
+
 def _after_ambiguity_gate(state: AgentState) -> str:
     """Short-circuit to the response when the request is too ambiguous."""
     return "respond" if state.clarification_question else "recall"
@@ -74,7 +85,11 @@ def build_graph(deps: GraphDeps) -> CompiledStateGraph[AgentState]:
     graph.add_edge("recall", "route")
     graph.add_edge("route", "agents")
     graph.add_edge("agents", "verify")
-    graph.add_edge("verify", "respond")
+    graph.add_conditional_edges(
+        "verify",
+        _after_verification,
+        {"agents": "agents", "respond": "respond"},
+    )
     graph.add_edge("respond", "persist")
     graph.add_edge("persist", END)
 
