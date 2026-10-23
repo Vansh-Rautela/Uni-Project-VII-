@@ -39,3 +39,7 @@ eval/results/*T*Z-*.json
 .DS_Store
 
 # uploaded documents (var/) already ignored above
+
+# pptxgenjs, installed only to generate the mid-term presentation
+/package.json
+/package-lock.json

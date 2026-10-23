@@ -1,0 +1,56 @@
+id: entities_are_extracted
+description: >
+  Entity accuracy is measured on the frozen test split, but no scenario
+  asserted it end to end, so a regression in the tagger could reach the
+  lifecycle unnoticed. This pins the spans the downstream steps actually
+  consume, and it pins them per utterance type: a question about a file
+  carries a DOCUMENT_REF, while a request to create work carries the
+  TASK_TITLE and the DATE_TIME_EXPR the temporal normaliser has to resolve.
+  The same filename is therefore labelled differently in the two turns, which
+  is correct rather than inconsistent.
+tags: [nlp, entities, phase10]
+
+documents:
+  - name: lease.md
+    content: |
+      # Commercial Lease Agreement
+
+      3. REPORTING
+
+      The compliance report is due on the 14th of each quarter.
+
+turns:
+  - user: "What does lease.md say about the compliance report?"
+    llm:
+      - routing: [knowledge]
+      - agent:
+          knowledge:
+            answer_draft: "The compliance report is due on the 14th of each quarter [1]."
+            evidence_sufficient: true
+    expect:
+      entities:
+        - {label: DOCUMENT_REF, text: "lease.md"}
+      agents: [knowledge]
+      grounding: answer
+
+  - user: "Add a task to review lease.md by next Friday."
+    llm:
+      - routing: [task]
+      - agent:
+          task:
+            proposals:
+              - tool: create_task
+                title: "Review lease.md"
+            message: "Added a task to review lease.md."
+    expect:
+      entities:
+        - {label: TASK_TITLE, text: "review lease.md"}
+        - {label: DATE_TIME_EXPR, text: "next Friday"}
+      agents: [task]
+      tools:
+        - name: create_task
+
+expect_db:
+  task_count: 1
+  tasks:
+    - title: "Review lease.md"

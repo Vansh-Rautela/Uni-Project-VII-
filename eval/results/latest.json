@@ -1,8 +1,8 @@
 {
   "metadata": {
-    "run_id": "20261022T145644Z-e2a88a",
-    "started_at": "2026-10-22T14:57:04.811316+00:00",
-    "git_sha": "7c207aa960b2511bc59940c34f7d14f3e9109402",
+    "run_id": "20261022T162352Z-301ef8",
+    "started_at": "2026-10-22T16:24:04.913306+00:00",
+    "git_sha": "e1e1599e764c7c49ac63caf24cdc5ed21fdd164f",
     "phase": 7,
     "mode": "real NLP models + real embedder; scripted FakeLLM for answer drafting",
     "ablation": "full",
@@ -14,25 +14,30 @@
   },
   "summary": {
     "scenarios": {
-      "total": 9,
-      "passed": 9,
+      "total": 11,
+      "passed": 11,
       "errored": 0
     },
-    "turns": 11,
+    "turns": 14,
     "checks": {
       "clarification": {
         "passed": 1,
         "total": 1,
         "not_applicable": 0
       },
+      "entities": {
+        "passed": 2,
+        "total": 2,
+        "not_applicable": 0
+      },
       "final_db_state": {
-        "passed": 13,
-        "total": 13,
+        "passed": 17,
+        "total": 17,
         "not_applicable": 0
       },
       "grounding_behaviour": {
-        "passed": 5,
-        "total": 5,
+        "passed": 6,
+        "total": 6,
         "not_applicable": 0
       },
       "intent": {
@@ -41,44 +46,51 @@
         "not_applicable": 0
       },
       "response_content": {
-        "passed": 13,
-        "total": 13,
+        "passed": 14,
+        "total": 14,
         "not_applicable": 0
       },
       "routing": {
-        "passed": 9,
-        "total": 9,
+        "passed": 12,
+        "total": 12,
         "not_applicable": 0
       },
       "tool_parameters": {
-        "passed": 10,
-        "total": 10,
+        "passed": 11,
+        "total": 11,
         "not_applicable": 0
       },
       "tool_selection": {
-        "passed": 9,
-        "total": 9,
+        "passed": 11,
+        "total": 11,
+        "not_applicable": 0
+      },
+      "tool_validation": {
+        "passed": 1,
+        "total": 1,
         "not_applicable": 0
       }
     },
     "check_rates_rendered": {
       "clarification": "100% (1/1)",
-      "final_db_state": "100% (13/13)",
-      "grounding_behaviour": "100% (5/5)",
+      "entities": "100% (2/2)",
+      "final_db_state": "100% (17/17)",
+      "grounding_behaviour": "100% (6/6)",
       "intent": "100% (7/7)",
-      "response_content": "100% (13/13)",
-      "routing": "100% (9/9)",
-      "tool_parameters": "100% (10/10)",
-      "tool_selection": "100% (9/9)"
+      "response_content": "100% (14/14)",
+      "routing": "100% (12/12)",
+      "tool_parameters": "100% (11/11)",
+      "tool_selection": "100% (11/11)",
+      "tool_validation": "100% (1/1)"
     },
     "latency_ms": {
-      "p50": 270.5,
-      "p95": 2381.6,
-      "mean": 472.2
+      "p50": 143.9,
+      "p95": 217.4,
+      "mean": 221.4
     },
     "tokens": {
-      "input": 20,
-      "output": 20
+      "input": 26,
+      "output": 26
     }
   },
   "scenarios": [
@@ -128,7 +140,7 @@
               "detail": "missing '14th'"
             }
           ],
-          "latency_ms": 451.3312940002834,
+          "latency_ms": 217.44795799997974,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -191,7 +203,7 @@
               "detail": "missing 'could not find support'"
             }
           ],
-          "latency_ms": 358.4383419997721,
+          "latency_ms": 175.2220340000008,
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null
@@ -254,7 +266,7 @@
               "detail": "missing 'Deliver the compliance report'"
             }
           ],
-          "latency_ms": 334.92173100012224,
+          "latency_ms": 161.28884999994852,
           "input_tokens": 3,
           "output_tokens": 3,
           "error": null
@@ -311,7 +323,7 @@
               "detail": "missing '45,000'"
             }
           ],
-          "latency_ms": 342.23760799977754,
+          "latency_ms": 143.71148600002925,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -338,7 +350,7 @@
               "detail": "missing 'first day'"
             }
           ],
-          "latency_ms": 135.25372200001584,
+          "latency_ms": 78.68817999997191,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -405,7 +417,7 @@
               "detail": "unexpectedly present: '9931'"
             }
           ],
-          "latency_ms": 263.83440600011454,
+          "latency_ms": 134.5317420000356,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -463,7 +475,7 @@
               "detail": ""
             }
           ],
-          "latency_ms": 262.53421100000196,
+          "latency_ms": 120.75346200003878,
           "input_tokens": 0,
           "output_tokens": 0,
           "error": null
@@ -511,7 +523,7 @@
               "detail": "unexpectedly present: 'Paris'"
             }
           ],
-          "latency_ms": 262.91921800020646,
+          "latency_ms": 143.9082499999813,
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null
@@ -575,7 +587,7 @@
               "detail": "missing 'reminder'"
             }
           ],
-          "latency_ms": 2381.5988679998554,
+          "latency_ms": 1357.6913080000281,
           "input_tokens": 3,
           "output_tokens": 3,
           "error": null
@@ -633,7 +645,7 @@
               "detail": "create_task"
             }
           ],
-          "latency_ms": 270.48379000007117,
+          "latency_ms": 148.6433960000113,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -670,7 +682,7 @@
               "detail": "missing '1 open task'"
             }
           ],
-          "latency_ms": 130.43518199992832,
+          "latency_ms": 58.27966200001811,
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -686,6 +698,149 @@
           "name": "final_db_state",
           "outcome": "pass",
           "detail": "Renew the insurance policy"
+        }
+      ],
+      "error": null,
+      "passed": true
+    },
+    {
+      "scenario_id": "malformed_proposal_is_rejected",
+      "description": "The tool validator is the boundary between what an agent asks for and what happens. The agent's own contract already blocks an out-of-enum status, so the defect worth pinning here is one that is valid at the agent boundary and invalid at the tool boundary: a relative phrase where an absolute timestamp belongs. Dates are normalised deterministically and never computed by a model, so \"sometime next week\" must be rejected by the schema rather than guessed at. Nothing may be written, and the response must not claim the reminder was set.\n",
+      "tags": [
+        "tools",
+        "validation",
+        "safety",
+        "temporal",
+        "phase10"
+      ],
+      "turns": [
+        {
+          "scenario_id": "malformed_proposal_is_rejected",
+          "turn_index": 0,
+          "user": "Remind me about the lease review sometime next week.",
+          "response": "I could not set reminder: remind_at: Input should be a valid datetime or date, invalid character in year.",
+          "checks": [
+            {
+              "name": "routing",
+              "outcome": "pass",
+              "detail": "got ['task']"
+            },
+            {
+              "name": "tool_selection",
+              "outcome": "pass",
+              "detail": ""
+            },
+            {
+              "name": "tool_validation",
+              "outcome": "pass",
+              "detail": "set_reminder validation_ok=False"
+            },
+            {
+              "name": "response_content",
+              "outcome": "pass",
+              "detail": "unexpectedly present: 'Set a reminder for the lease review'"
+            }
+          ],
+          "latency_ms": 153.1930589999888,
+          "input_tokens": 2,
+          "output_tokens": 2,
+          "error": null
+        }
+      ],
+      "db_checks": [
+        {
+          "name": "final_db_state",
+          "outcome": "pass",
+          "detail": ""
+        },
+        {
+          "name": "final_db_state",
+          "outcome": "pass",
+          "detail": ""
+        }
+      ],
+      "error": null,
+      "passed": true
+    },
+    {
+      "scenario_id": "entities_are_extracted",
+      "description": "Entity accuracy is measured on the frozen test split, but no scenario asserted it end to end, so a regression in the tagger could reach the lifecycle unnoticed. This pins the spans the downstream steps actually consume, and it pins them per utterance type: a question about a file carries a DOCUMENT_REF, while a request to create work carries the TASK_TITLE and the DATE_TIME_EXPR the temporal normaliser has to resolve. The same filename is therefore labelled differently in the two turns, which is correct rather than inconsistent.\n",
+      "tags": [
+        "nlp",
+        "entities",
+        "phase10"
+      ],
+      "turns": [
+        {
+          "scenario_id": "entities_are_extracted",
+          "turn_index": 0,
+          "user": "What does lease.md say about the compliance report?",
+          "response": "The compliance report is due on the 14th of each quarter [1].\n\nSources: [1] lease.md p.1",
+          "checks": [
+            {
+              "name": "entities",
+              "outcome": "pass",
+              "detail": ""
+            },
+            {
+              "name": "routing",
+              "outcome": "pass",
+              "detail": "got ['knowledge']"
+            },
+            {
+              "name": "grounding_behaviour",
+              "outcome": "pass",
+              "detail": ""
+            }
+          ],
+          "latency_ms": 147.4165669999934,
+          "input_tokens": 2,
+          "output_tokens": 2,
+          "error": null
+        },
+        {
+          "scenario_id": "entities_are_extracted",
+          "turn_index": 1,
+          "user": "Add a task to review lease.md by next Friday.",
+          "response": "Added a task: \"Review lease.md\".",
+          "checks": [
+            {
+              "name": "entities",
+              "outcome": "pass",
+              "detail": ""
+            },
+            {
+              "name": "routing",
+              "outcome": "pass",
+              "detail": "got ['task']"
+            },
+            {
+              "name": "tool_selection",
+              "outcome": "pass",
+              "detail": ""
+            },
+            {
+              "name": "tool_parameters",
+              "outcome": "pass",
+              "detail": "create_task"
+            }
+          ],
+          "latency_ms": 59.48972899994942,
+          "input_tokens": 2,
+          "output_tokens": 2,
+          "error": null
+        }
+      ],
+      "db_checks": [
+        {
+          "name": "final_db_state",
+          "outcome": "pass",
+          "detail": ""
+        },
+        {
+          "name": "final_db_state",
+          "outcome": "pass",
+          "detail": "Review lease.md"
         }
       ],
       "error": null,

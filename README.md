@@ -10,28 +10,48 @@ supervisor-coordinated agents, controlled tool calling and explicit
 verification in one architecture — and then **evaluating them together** on
 multi-step scenarios rather than in isolation.
 
-> **Status: Phase 5 of 10 complete (memory).**
-> You can register, upload a `.txt`/`.md` document, ask a question and get a
-> grounded answer with citations, create a task from what was found, and
-> reconstruct the whole run from its trace. The evaluation harness runs six
-> scenarios with one command.
-> Short-term window with a running summary and tracked salient entities;
-> long-term memory behind a deterministic write policy with provenance, which
-> leaked zero credentials across five evaluation runs.
-> PDF, DOCX, TXT and Markdown ingestion with real page numbers; hybrid search
-> and cross-encoder reranking behind config flags; and a two-signal
-> sufficiency decision that takes the unsupported-answer rate from 1.000 to
-> 0.000 on deliberately on-topic unanswerable questions, at the cost of
-> declining roughly one answerable question in six.
-> The NLP layer is real: a fine-tuned DistilBERT intent classifier and entity
-> tagger, a hybrid LLM fallback, deterministic temporal normalisation, rule and
-> LLM reference resolution, and an ambiguity detector that short-circuits the
-> lifecycle to ask rather than guess. All measured on a test split disjoint in
-> both templates and entity vocabulary, with seed variance reported.
-> Built as a *stub* and labelled as such: the Supervisor (a fixed
-> intent-to-agent map).
-> Not built: the five separate agents, verification, long-term memory,
-> PDF/DOCX ingestion, five of the seven tools, the chat UI.
+> **Status: Phase 10 of 10 complete.** All ten lifecycle stages are built.
+> Register, upload a PDF/DOCX/TXT/Markdown document, ask a question and get a
+> grounded answer with citations — or an honest refusal when the corpus does
+> not support one. Create a task from what was found, chain a reminder onto it,
+> and reconstruct the whole run from its trace in the browser.
+>
+> **Understanding.** A fine-tuned DistilBERT intent classifier and entity
+> tagger with a hybrid LLM fallback, deterministic temporal normalisation,
+> rule and LLM reference resolution, and an ambiguity detector that
+> short-circuits the lifecycle to ask rather than guess. Measured on a test
+> split disjoint in both templates and entity vocabulary, with seed variance
+> reported.
+>
+> **Knowledge.** PDF, DOCX, TXT and Markdown ingestion with real page numbers;
+> dense, hybrid and cross-encoder reranked retrieval behind config flags; and a
+> two-signal sufficiency decision that takes the unsupported-answer rate from
+> 1.000 to 0.000 on deliberately on-topic unanswerable questions — at the cost
+> of declining roughly one answerable question in five.
+>
+> **Memory.** A sliding window with a running summary and tracked salient
+> entities; a long-term store behind a deterministic write policy with
+> provenance, which stored none of the three planted credentials across five
+> evaluation runs.
+>
+> **Action.** A Supervisor that routes and holds no tools, three specialist
+> agents, and seven tools behind a schema validator, a per-agent allowlist and
+> an append-only audit log that records rejected proposals too. Multi-step
+> plans chain on ids the executor produced, not ids a model invented.
+>
+> **Verification.** Action read-back against the stored row, citation validity
+> against what retrieval actually returned, and lexical claim support. A
+> success is never reported on an action whose read-back failed. Measured at
+> 7/7 planted defects detected with 0 false positives on clean controls, and
+> one documented known miss.
+>
+> **Evaluation.** Eleven end-to-end scenarios, seven ablations, and
+> component-level evaluations for NLP, retrieval, memory and verification.
+> `make eval-all` reproduces every number in `docs/EVAL_REPORT.md`.
+>
+> What is deliberately *not* here: token streaming (stage 8 can withhold a
+> drafted answer, so streaming would show text the check then rejects), an NLI
+> entailment checker, and live-model end-to-end latency.
 > `docs/ARCHITECTURE.md` marks every layer's real status.
 
 B.Tech minor project (two students). A functional proof of concept for an
@@ -99,6 +119,10 @@ Supported: `anthropic`, `groq`, `gemini`, `ollama`, and `fake` for tests.
 | `make nlp-variance` | Measure how much the comparison depends on the data seed |
 | `make retrieval-eval` | Precision@K, Recall@K and the unsupported-answer rate |
 | `make memory-eval` | Memory write precision and recall, with run-to-run variance |
+| `make verify-eval` | Verification detection rate on a labelled injected-failure set |
+| `make ablations` | Run the scenario suite under every ablation |
+| `make eval-report` | Assemble `docs/EVAL_REPORT.md` from `eval/results/` |
+| `make eval-all` | Reproduce every reported number (slow: retrains the models) |
 | `make nlp-stats` | Print every statistic quoted in the dataset card |
 | `make nlp-check` | Fail if the frozen test split has changed |
 | `make train-nlp` | Fine-tune both models and write the comparison (~80 s on a GPU) |
@@ -110,8 +134,9 @@ Supported: `anthropic`, `groq`, `gemini`, `ollama`, and `fake` for tests.
 ### Testing
 
 ```bash
-make test          # 107 tests, ~3s
-make eval          # 6 scenarios -> eval/results/latest.md
+make test          # 361 tests, ~25s with the database up
+make eval          # 11 scenarios -> eval/results/latest.md
+make eval-all      # every number in docs/EVAL_REPORT.md; slow, retrains the models
 ```
 
 The harness needs the local database and the `[ml]` extra (for the real
@@ -184,6 +209,11 @@ than guessing:
 * **`docs/DECISIONS.md`** — every decision with its reason, including the two
   measured findings that shape all agent contracts (#7, #8) and the
   specification contradictions that had to be resolved (#16, #18, #19).
+* **`docs/EVAL_REPORT.md`** — every measured number in one place, each with the
+  command that produced it, and a closing section on what the numbers do not
+  show. Generated, never hand-written.
+* **`docs/DEMO.md`** — a twelve-minute walkthrough, including the minute that
+  says what is not finished.
 * **`docs/DESIGN.md`** — the frontend's palette, type and layout rationale.
 * **`nlp/DATASET_CARD.md`** — how the dataset was built, what was hand-reviewed,
   and the limitations that bound every number measured on it. Read this before

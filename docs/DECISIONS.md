@@ -853,3 +853,42 @@ afterwards.
 Every panel shows one user's own data and the server derives ownership from
 the bearer token. The API client has no user-id parameter anywhere, so a bug
 in the page cannot widen what a request can see.
+
+## Phase 10 decisions
+
+**#91 — The scenario suite is not the instrument for every ablation, and the
+report says which.** Flipping an ablation flag and re-running the suite answers
+one question: does the suite notice? For `single_agent` (1/11) and
+`rule_intent` (5/11) it does, decisively. For long-term memory, short-term
+context, verification and the retrieval threshold it does not — because answer
+drafting is scripted so the suite stays deterministic, and a scripted agent can
+reach the same outcome by a different route. Disabling the retrieval threshold
+makes the Knowledge agent run where it would have been skipped, and with no
+scripted answer it still declines, for the wrong reason. Reporting "11/11 under
+every ablation" without that distinction would read as evidence none of these
+components matter, which is not what was measured. `eval/results/ablations.md`
+names, per ablation, the evaluation that *is* the right instrument.
+
+**#92 — `docs/EVAL_REPORT.md` is generated, never written.** Every figure is
+read from a committed `eval/results/*.json`. A number cannot drift from its
+source because there is no second copy to drift. Where a result file is absent
+the report says the evaluation has not been run and names the command, rather
+than omitting the row — a silently missing number reads as a number that was
+never bad.
+
+**#93 — An entity label depends on the utterance, not the string.** The
+end-to-end entity scenario first asserted `DOCUMENT_REF: lease.md` in a
+*create task* request and failed. The tagger was right: in "add a task to
+review lease.md" the span is the `TASK_TITLE`; `DOCUMENT_REF` is what the same
+filename becomes in a question. The scenario now pins both, one per turn, and
+says in its description that the difference is correct rather than
+inconsistent.
+
+**#94 — The tool validator is tested with a defect the agent contract allows.**
+The first attempt scripted an out-of-enum task status, which `TaskProposal`
+rejects before the tool validator ever sees it — a useful finding about where
+the boundaries sit, but not a test of the validator. The scenario now sends a
+relative phrase where an absolute timestamp belongs (`remind_at: "sometime
+next week"`), which is valid at the agent boundary and invalid at the tool
+boundary. That is also the defect that matters most: dates are normalised
+deterministically and never computed by a model.

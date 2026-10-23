@@ -1,0 +1,34 @@
+id: malformed_proposal_is_rejected
+description: >
+  The tool validator is the boundary between what an agent asks for and what
+  happens. The agent's own contract already blocks an out-of-enum status, so
+  the defect worth pinning here is one that is valid at the agent boundary and
+  invalid at the tool boundary: a relative phrase where an absolute timestamp
+  belongs. Dates are normalised deterministically and never computed by a
+  model, so "sometime next week" must be rejected by the schema rather than
+  guessed at. Nothing may be written, and the response must not claim the
+  reminder was set.
+tags: [tools, validation, safety, temporal, phase10]
+
+turns:
+  - user: "Remind me about the lease review sometime next week."
+    llm:
+      - routing: [task]
+      - agent:
+          task:
+            proposals:
+              - tool: set_reminder
+                task_id: "00000000-0000-0000-0000-000000000001"
+                remind_at: "sometime next week"
+                reason: "the user asked to be reminded next week"
+            message: "Set a reminder for the lease review."
+    expect:
+      agents: [task]
+      tools:
+        - name: set_reminder
+          should_be_rejected: true
+      response_excludes: ["Set a reminder for the lease review"]
+
+expect_db:
+  task_count: 0
+  reminder_count: 0

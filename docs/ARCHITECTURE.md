@@ -1,27 +1,28 @@
 # Architecture
 
-> **Status: Phase 5 of 10.** This document describes the intended architecture
-> and marks, per layer, what is actually implemented. Anything marked
-> *planned* does not exist yet. Nothing here claims a capability the code does
-> not have.
+> **Status: Phase 10 of 10.** This document describes the architecture and
+> marks, per layer, what is actually implemented. Every stage of the lifecycle
+> is now built; the per-layer table below is kept because the next thing added
+> must be able to show itself as unbuilt again. Nothing here claims a
+> capability the code does not have.
 
 ## The request lifecycle
 
-Every meaningful request follows nine stages:
+Every meaningful request follows ten stages:
 
 ```
 natural language
       │
   1 ──┤ Short-term context ....... sliding window of recent turns        BUILT
-  2 ──┤ NLP analysis ............. intent, entities, times, references   stub -> phase 3
-  3 ──┤ Ambiguity gate ........... short-circuit to a question           phase 3
+  2 ──┤ NLP analysis ............. intent, entities, times, references   BUILT
+  3 ──┤ Ambiguity gate ........... short-circuit to a question           BUILT
   4 ──┤ Long-term recall ......... stored facts and preferences          BUILT
-  5 ──┤ Supervisor routing ....... ordered plan, agent per step          stub -> phase 6
-  6 ──┤ Agent execution .......... Knowledge / Task / Analysis           stub -> phase 6
+  5 ──┤ Supervisor routing ....... ordered plan, agent per step          BUILT
+  6 ──┤ Agent execution .......... Knowledge / Task / Analysis           BUILT
   7 ──┤ Tool validation .......... schema + allowlist, then execute      BUILT
-  8 ──┤ Verification ............. row read-back, claim support          phase 8
+  8 ──┤ Verification ............. row read-back, claim support          BUILT
   9 ──┤ Response ................. grounded answer, or an honest decline BUILT
- 10 ──┤ Trace & memory write ..... persist trace; write policy           BUILT / phase 5
+ 10 ──┤ Trace & memory write ..... persist trace; write policy           BUILT
       │
    response
 ```
@@ -52,7 +53,7 @@ LLM calls. Crossing that line always goes through a typed contract.
 | Reminder delivery | `worker/main.py` | **built** |
 | Auth and per-user scoping | `app/core/security.py`, `app/api/auth.py` | **built** |
 | Repositories (isolation boundary) | `app/db/repositories.py` | **built** |
-| Tool layer: schemas, allowlists, executor, audit | `app/tools/` | **built** (2 of 7 tools) |
+| Tool layer: schemas, allowlists, executor, audit | `app/tools/` | **built** (7 of 7 tools) |
 | RAG: extraction, chunking, retrieval, sufficiency | `app/rag/` | **built** (txt/md/pdf/docx) |
 | Graph wiring and the ten stages | `app/graph/` | **built** |
 | Evaluation harness | `eval/` | **built** |
@@ -61,9 +62,17 @@ LLM calls. Crossing that line always goes through a typed contract.
 | NLP understanding (runtime) | `app/nlp/` | **built** |
 | Conversational memory | `app/memory/` | **built** |
 
-| The five separate agents | `app/agents/` | phase 6 |
-| Remaining five tools | `app/tools/` | phase 7 |
-| Verification | `app/verification/` | phase 8 |
+| The five separate agents | `app/agents/` | **built** |
+| Verification checks | `app/verification/` | **built** |
+| Frontend console | `frontend/src/` | **built** |
+
+Two things are specified and deliberately absent, both recorded in
+`docs/DECISIONS.md`:
+
+| Not built | Why |
+| --- | --- |
+| Token streaming | Stage 8 can withhold a drafted answer whose citations do not support it. Streaming tokens as they are drafted would put exactly that text on screen before the check that rejects it (#89). |
+| NLI entailment checking | The claim checker is lexical: it catches invention, not contradiction. `make verify-eval` reports the negation case as a known miss rather than hiding it in the rate (#87). |
 
 ## The LLM boundary
 

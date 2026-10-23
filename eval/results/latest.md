@@ -1,9 +1,9 @@
 # Evaluation report
 
-**Run** `20261022T145644Z-e2a88a`  
+**Run** `20261022T162352Z-301ef8`  
 **Phase** 7  
 **Mode** real NLP models + real embedder; scripted FakeLLM for answer drafting  
-**Commit** `7c207aa960b2511bc59940c34f7d14f3e9109402`  
+**Commit** `e1e1599e764c7c49ac63caf24cdc5ed21fdd164f`  
 **Embedder** `sentence-transformers:BAAI/bge-small-en-v1.5`  
 **Ablation** full (diff: `{'nlp_intent_variant': 'finetuned'}`)
 
@@ -11,10 +11,10 @@ Every number below comes from this run. Nothing is estimated.
 
 ## Summary
 
-- Scenarios: **9/9 passed**
-- Turns: 11
-- Latency: p50 270.5 ms, p95 2381.6 ms
-- Tokens: 20 in, 20 out
+- Scenarios: **11/11 passed**
+- Turns: 14
+- Latency: p50 143.9 ms, p95 217.4 ms
+- Tokens: 26 in, 26 out
 
 > Latency and token counts are from `FakeLLM`, so they measure the system's own overhead, not model inference. Live-model numbers are a separate run.
 
@@ -23,15 +23,15 @@ Every number below comes from this run. Nothing is estimated.
 | Metric | Result | What it measures |
 | --- | --- | --- |
 | NLP — intent | 100% (7/7) | Intent accuracy against the labelled expectation |
-| NLP — entities | — not asserted by any scenario | Entity-level F1 |
-| Agent routing | 100% (9/9) | Correct agent chosen for the turn |
-| Tool selection | 100% (9/9) | Correct tools called, in order |
-| Tool parameters | 100% (10/10) | Correct arguments passed to each tool |
-| Tool validation | — not asserted by any scenario | Bad proposals rejected by the validator |
-| Grounding behaviour | 100% (5/5) | Answered with citations, or declined |
-| Response content | 100% (13/13) | Required content present, forbidden absent |
+| NLP — entities | 100% (2/2) | Entity-level F1 |
+| Agent routing | 100% (12/12) | Correct agent chosen for the turn |
+| Tool selection | 100% (11/11) | Correct tools called, in order |
+| Tool parameters | 100% (11/11) | Correct arguments passed to each tool |
+| Tool validation | 100% (1/1) | Bad proposals rejected by the validator |
+| Grounding behaviour | 100% (6/6) | Answered with citations, or declined |
+| Response content | 100% (14/14) | Required content present, forbidden absent |
 | Clarification | 100% (1/1) | Ambiguous input produced a question |
-| Workflow success | 100% (13/13) | Final database state matches |
+| Workflow success | 100% (17/17) | Final database state matches |
 
 ## Scenarios
 
@@ -229,3 +229,49 @@ The Analysis agent works on concrete data, not on its own arithmetic. The first 
 
 - `ok` final_db_state
 - `ok` final_db_state — Renew the insurance policy
+
+### PASS — malformed_proposal_is_rejected `tools` `validation` `safety` `temporal` `phase10`
+
+The tool validator is the boundary between what an agent asks for and what happens. The agent's own contract already blocks an out-of-enum status, so the defect worth pinning here is one that is valid at the agent boundary and invalid at the tool boundary: a relative phrase where an absolute timestamp belongs. Dates are normalised deterministically and never computed by a model, so "sometime next week" must be rejected by the schema rather than guessed at. Nothing may be written, and the response must not claim the reminder was set.
+
+
+**Turn 1** — Remind me about the lease review sometime next week.
+
+> I could not set reminder: remind_at: Input should be a valid datetime or date, invalid character in year.
+
+- `ok` routing — got ['task']
+- `ok` tool_selection
+- `ok` tool_validation — set_reminder validation_ok=False
+- `ok` response_content — unexpectedly present: 'Set a reminder for the lease review'
+
+**Final database state**
+
+- `ok` final_db_state
+- `ok` final_db_state
+
+### PASS — entities_are_extracted `nlp` `entities` `phase10`
+
+Entity accuracy is measured on the frozen test split, but no scenario asserted it end to end, so a regression in the tagger could reach the lifecycle unnoticed. This pins the spans the downstream steps actually consume, and it pins them per utterance type: a question about a file carries a DOCUMENT_REF, while a request to create work carries the TASK_TITLE and the DATE_TIME_EXPR the temporal normaliser has to resolve. The same filename is therefore labelled differently in the two turns, which is correct rather than inconsistent.
+
+
+**Turn 1** — What does lease.md say about the compliance report?
+
+> The compliance report is due on the 14th of each quarter [1].  Sources: [1] lease.md p.1
+
+- `ok` entities
+- `ok` routing — got ['knowledge']
+- `ok` grounding_behaviour
+
+**Turn 2** — Add a task to review lease.md by next Friday.
+
+> Added a task: "Review lease.md".
+
+- `ok` entities
+- `ok` routing — got ['task']
+- `ok` tool_selection
+- `ok` tool_parameters — create_task
+
+**Final database state**
+
+- `ok` final_db_state
+- `ok` final_db_state — Review lease.md

@@ -39,6 +39,7 @@ def write_reports(
     metadata: dict[str, Any],
     summary: dict[str, Any],
     records: list[ScenarioRecord],
+    stem: str = "latest",
 ) -> tuple[Path, Path]:
     payload = {
         "metadata": metadata,
@@ -51,13 +52,14 @@ def write_reports(
             for record in records
         ],
     }
-    json_path = directory / "latest.json"
+    json_path = directory / f"{stem}.json"
     json_path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
-    (directory / f"{metadata['run_id']}.json").write_text(
-        json.dumps(payload, indent=2, default=str), encoding="utf-8"
-    )
+    if stem == "latest":
+        (directory / f"{metadata['run_id']}.json").write_text(
+            json.dumps(payload, indent=2, default=str), encoding="utf-8"
+        )
 
-    md_path = directory / "latest.md"
+    md_path = directory / f"{stem}.md"
     md_path.write_text(render_markdown(metadata, summary, records), encoding="utf-8")
     return json_path, md_path
 

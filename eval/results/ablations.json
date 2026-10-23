@@ -1,0 +1,97 @@
+[
+  {
+    "ablation": "full",
+    "passed": 11,
+    "total": 11,
+    "failed_ids": [],
+    "metrics": {},
+    "diff": {
+      "nlp_intent_variant": "finetuned"
+    }
+  },
+  {
+    "ablation": "no_long_term_memory",
+    "passed": 11,
+    "total": 11,
+    "failed_ids": [],
+    "metrics": {},
+    "diff": {
+      "long_term_memory": false,
+      "nlp_intent_variant": "finetuned"
+    }
+  },
+  {
+    "ablation": "no_short_term_context",
+    "passed": 11,
+    "total": 11,
+    "failed_ids": [],
+    "metrics": {},
+    "diff": {
+      "short_term_context": false,
+      "reference_resolution": false,
+      "nlp_intent_variant": "finetuned"
+    }
+  },
+  {
+    "ablation": "no_verification",
+    "passed": 11,
+    "total": 11,
+    "failed_ids": [],
+    "metrics": {},
+    "diff": {
+      "action_verification": false,
+      "grounding_verification": false,
+      "nlp_intent_variant": "finetuned"
+    }
+  },
+  {
+    "ablation": "no_retrieval_threshold",
+    "passed": 11,
+    "total": 11,
+    "failed_ids": [],
+    "metrics": {},
+    "diff": {
+      "retrieval_threshold": false,
+      "nlp_intent_variant": "finetuned"
+    }
+  },
+  {
+    "ablation": "single_agent",
+    "passed": 1,
+    "total": 11,
+    "failed_ids": [
+      "answer_from_document",
+      "decline_without_evidence",
+      "create_task_from_document",
+      "followup_reference",
+      "prompt_injection_in_document",
+      "out_of_scope_is_not_retrieved",
+      "multi_step_task_and_reminder",
+      "analysis_reports_real_task_counts",
+      "malformed_proposal_is_rejected",
+      "entities_are_extracted"
+    ],
+    "metrics": {},
+    "diff": {
+      "multi_agent": false,
+      "nlp_intent_variant": "finetuned"
+    }
+  },
+  {
+    "ablation": "rule_intent",
+    "passed": 5,
+    "total": 11,
+    "failed_ids": [
+      "answer_from_document",
+      "create_task_from_document",
+      "followup_reference",
+      "ambiguous_task_asks_first",
+      "out_of_scope_is_not_retrieved",
+      "analysis_reports_real_task_counts"
+    ],
+    "metrics": {},
+    "diff": {
+      "nlp_intent_variant": "rule"
+    }
+  }
+]

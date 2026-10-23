@@ -49,6 +49,29 @@ NOT_BUILT_UNTIL = {
 CURRENT_PHASE = 7
 
 
+#: Section 12's ablation table. Each entry flips exactly one group of flags,
+#: so the diff against the defaults is a complete description of the run.
+ABLATIONS: dict[str, dict[str, object]] = {
+    "full": {},
+    "no_long_term_memory": {"long_term_memory": False},
+    "no_short_term_context": {"short_term_context": False, "reference_resolution": False},
+    "no_verification": {"action_verification": False, "grounding_verification": False},
+    "no_retrieval_threshold": {"retrieval_threshold": False},
+    "single_agent": {"multi_agent": False},
+    "rule_intent": {"nlp_intent_variant": "rule"},
+}
+
+
+def ablation_flags(name: str) -> AblationFlags:
+    if name not in ABLATIONS:
+        raise SystemExit(f"unknown ablation {name!r}; choose from {', '.join(ABLATIONS)}")
+    # The finetuned intent variant is the full system's configuration here;
+    # an ablation overrides it only when that is the thing being ablated, so
+    # the override has to win rather than collide with the default.
+    fields: dict[str, object] = {"nlp_intent_variant": "finetuned", **ABLATIONS[name]}
+    return AblationFlags(**fields)
+
+
 def eval_settings(ablation: AblationFlags | None = None) -> Settings:
     return Settings(
         env="test",
@@ -473,7 +496,8 @@ async def main_async(args: argparse.Namespace) -> int:
         print("no scenarios matched")
         return 1
 
-    settings = eval_settings()
+    ablation_name = getattr(args, "ablation", "full") or "full"
+    settings = eval_settings(ablation_flags(ablation_name))
     engine = create_async_engine(EVAL_DSN, poolclass=None)
 
     run_id = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-{uuid.uuid4().hex[:6]}"
@@ -509,13 +533,15 @@ async def main_async(args: argparse.Namespace) -> int:
         "git_sha": git_sha(),
         "phase": CURRENT_PHASE,
         "mode": ("real NLP models + real embedder; scripted FakeLLM for answer drafting"),
-        "ablation": "full",
+        "ablation": ablation_name,
         "ablation_diff": settings.ablation.diff_from_full(),
         "embedder": embedder.name,
         "seed": settings.seed,
     }
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    write_reports(RESULTS_DIR, metadata, summary, records)
+    write_reports(
+        RESULTS_DIR, metadata, summary, records, stem=getattr(args, "out", None) or "latest"
+    )
 
     passed = summary["scenarios"]["passed"]  # type: ignore[index]
     total = summary["scenarios"]["total"]  # type: ignore[index]
@@ -557,6 +583,16 @@ def main() -> int:
     parser.add_argument("--all", action="store_true", help="run every scenario (default)")
     parser.add_argument("--only", nargs="*", help="scenario ids to run")
     parser.add_argument("--tag", help="only scenarios carrying this tag")
+    parser.add_argument(
+        "--ablation",
+        default="full",
+        choices=sorted(ABLATIONS),
+        help="run the suite with one group of components disabled",
+    )
+    parser.add_argument(
+        "--out",
+        help="write results under this name instead of 'latest'",
+    )
     args = parser.parse_args()
     if not prepare_database():
         return 2

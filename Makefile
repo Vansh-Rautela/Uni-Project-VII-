@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PYTHONPATH := backend:.
 
 .PHONY: help setup up down api worker frontend db-setup db-start db-stop db-status db-reset \
-        migrate migration test test-all lint format typecheck check eval retrieval-eval memory-eval verify-eval calibrate nlp-data nlp-stats nlp-check nlp-baselines nlp-layer nlp-variance train-nlp llm-models clean
+        migrate migration test test-all lint format typecheck check eval eval-all eval-report ablations retrieval-eval memory-eval verify-eval calibrate nlp-data nlp-stats nlp-check nlp-baselines nlp-layer nlp-variance train-nlp llm-models clean
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -68,6 +68,22 @@ eval: ## Run the full evaluation harness and write eval/results/
 	uv run python -m eval.runner --all
 memory-eval: ## Memory write precision and recall on the labelled turn set
 	uv run python -m eval.memory_eval
+ablations: ## Run the scenario suite under every ablation (Section 12)
+	uv run python -m eval.ablation_study
+eval-report: ## Assemble docs/EVAL_REPORT.md from eval/results/
+	uv run python -m eval.report_card
+eval-all: ## Reproduce every number in docs/EVAL_REPORT.md (slow: retrains the NLP models)
+	$(MAKE) nlp-baselines
+	$(MAKE) train-nlp
+	$(MAKE) nlp-variance
+	$(MAKE) nlp-layer
+	$(MAKE) eval
+	$(MAKE) retrieval-eval
+	$(MAKE) memory-eval
+	$(MAKE) verify-eval
+	$(MAKE) ablations
+	$(MAKE) eval-report
+	@echo "docs/EVAL_REPORT.md is up to date."
 verify-eval: ## Failure-detection rate of the verification stage
 	uv run python -m eval.verification_eval --strict
 retrieval-eval: ## Precision@K, Recall@K and the unsupported-answer rate
