@@ -119,6 +119,19 @@ export class ApiError extends Error {
 
 /* --- session -------------------------------------------------------- */
 
+/** Notified when the server rejects our token.
+ *
+ *  Clearing the token is not enough on its own: without this the app keeps
+ *  rendering a signed-in console that can no longer load anything, and the
+ *  user is left with an error and no way back to the sign-in form.
+ */
+const expiryListeners = new Set<() => void>();
+
+export function onSessionExpired(listener: () => void): () => void {
+  expiryListeners.add(listener);
+  return () => expiryListeners.delete(listener);
+}
+
 export const session = {
   token: () => localStorage.getItem(TOKEN_KEY),
   email: () => localStorage.getItem(EMAIL_KEY),
@@ -155,6 +168,7 @@ async function request<T>(
   }
   if (response.status === 401) {
     session.clear();
+    for (const listener of expiryListeners) listener();
     throw new ApiError("Your session expired. Sign in again.", 401);
   }
   if (!response.ok) {

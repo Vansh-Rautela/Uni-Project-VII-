@@ -892,3 +892,42 @@ relative phrase where an absolute timestamp belongs (`remind_at: "sometime
 next week"`), which is valid at the agent boundary and invalid at the tool
 boundary. That is also the defect that matters most: dates are normalised
 deterministically and never computed by a model.
+
+## Frontend design decisions
+
+**#95 — The pipeline rail reports the request that just ran.**
+Its own comment had promised that "once a request has run, each row gains its
+latency, model and expandable payload", and it did not: the rail was a static
+list of BUILT badges. It now folds the trace's events into one row per stage —
+status, agent, and a latency bar scaled against the slowest stage. The bar
+rather than the number is the point: a column of figures has to be read, a
+column of bars shows the shape at a glance, which is how the Supervisor's
+share of the latency became obvious. Stages that did not run are dimmed, not
+hidden, so "skipped" stays distinguishable from "absent".
+
+**#96 — Citations are rendered as structure, so the prose does not repeat them.**
+The response text ends with a `Sources: …` line for clients that cannot render
+structure. This one can, so it strips that line and renders the citations as
+their own list, deduplicated by document and page: three chunks from one page
+is one source to the reader, not three.
+
+**#97 — A rejected token returns to the sign-in form.**
+Clearing the token was not enough. The console kept rendering a signed-in
+shell that could no longer load anything, leaving an error and no way back.
+The API client now notifies listeners on a 401 and the app returns to the
+form. Found by leaving a session open overnight and watching the token expire.
+
+**#98 — The trace endpoint fills the fields its schema promised.**
+`TraceResponse` declared `verification_report` and `routing_plan`, and the
+endpoint never populated either, so the trace view could not show whether a
+response had been checked — the one thing stage 8 exists to make visible.
+Both are now rebuilt from what the stages recorded, with nothing inferred, and
+the verify node's `"ok"` is mapped back to `"pass"` so the four-valued status
+survives the round trip: `not_run` must never render as a pass.
+
+**#99 — Both themes are reachable.**
+The token file had always defined light and dark as designed palettes rather
+than inversions, but nothing in the UI could select between them. A
+three-state control (Auto / Light / Dark) now sits in the rail footer; Auto
+stamps nothing and defers to `prefers-color-scheme`. A designed theme no one
+can select is a theme that does not exist.

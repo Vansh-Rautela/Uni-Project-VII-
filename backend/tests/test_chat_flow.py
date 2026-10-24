@@ -382,3 +382,30 @@ async def test_a_complete_request_does_not_trigger_the_gate(
     ).json()
     assert body["clarification_question"] is None
     assert "14th" in body["response"]
+
+
+async def test_the_trace_reports_whether_the_response_was_verified(
+    app_client: AsyncClient, auth: dict[str, str], fake_llm: FakeLLM
+) -> None:
+    """The schema promised a verification report the endpoint never filled, so
+    the trace view could not show whether a response had been checked."""
+    await _upload(app_client, auth, "lease.md", LEASE)
+    fake_llm.script(
+        LLMIntent(intent="ask_document_question"),
+        route_to("knowledge"),
+        KnowledgeResult(answer_draft="Due on the 14th [1].", evidence_sufficient=True),
+    )
+    chat = await app_client.post(
+        "/chat", headers=auth, json={"message": "When is the compliance report due?"}
+    )
+    assert chat.status_code == 200, chat.text
+    request_id = chat.json()["request_id"]
+
+    trace = await app_client.get(f"/traces/{request_id}", headers=auth)
+    assert trace.status_code == 200, trace.text
+    report = trace.json()["verification_report"]
+    assert report is not None, "the trace must say whether verification ran"
+    # "not_run" is not a pass, and the four-valued status survives the trip.
+    assert report["status"] in {"pass", "fail", "retry", "not_run"}
+    assert isinstance(report["action_checks"], list)
+    assert report["detail"]

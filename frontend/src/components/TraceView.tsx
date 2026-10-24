@@ -40,7 +40,7 @@ export function TraceView({ requestId }: { requestId: string | null }) {
 
   if (!requestId) {
     return (
-      <section className="panel">
+      <section className="panel panel--scroll">
         <header className="panel__head">
           <h1 className="h2">Traces</h1>
         </header>
@@ -57,7 +57,7 @@ export function TraceView({ requestId }: { requestId: string | null }) {
   const report = trace?.verification_report;
 
   return (
-    <section className="panel">
+    <section className="panel panel--scroll">
       <header className="panel__head">
         <h1 className="h2">Trace</h1>
         <p className="muted mono">{requestId}</p>

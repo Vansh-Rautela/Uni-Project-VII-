@@ -1,9 +1,9 @@
 # Evaluation report
 
-**Run** `20261023T123134Z-0f4772`  
+**Run** `20261024T092746Z-4d4c2a`  
 **Phase** 7  
 **Mode** real NLP models + real embedder; scripted FakeLLM for answer drafting  
-**Commit** `d68f345068d95872ab856bf447fa4a63d34293c7`  
+**Commit** `e6542c7ecb4769ff22e0e782c966be8967214f51`  
 **Embedder** `sentence-transformers:BAAI/bge-small-en-v1.5`  
 **Ablation** full (diff: `{'nlp_intent_variant': 'finetuned'}`)
 
@@ -13,7 +13,7 @@ Every number below comes from this run. Nothing is estimated.
 
 - Scenarios: **11/11 passed**
 - Turns: 14
-- Latency: p50 150.9 ms, p95 230.7 ms
+- Latency: p50 140.1 ms, p95 258.4 ms
 - Tokens: 26 in, 26 out
 
 > Latency and token counts are from `FakeLLM`, so they measure the system's own overhead, not model inference. Live-model numbers are a separate run.
@@ -170,7 +170,7 @@ A question with nothing to do with the user's documents. The fine-tuned classifi
 
 **Turn 1** — What is the capital of France?
 
-> I was not able to produce an answer for that.
+> I did not route that to any of my agents, so I have no answer for you. No reason was given. If it was about one of your documents, try naming the document.
 
 - `ok` intent
 - `ok` tool_selection

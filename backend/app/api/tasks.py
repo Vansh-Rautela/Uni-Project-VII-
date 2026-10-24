@@ -8,9 +8,11 @@ it (D4).
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
+from app.agents.contracts import VerificationReport
 from app.api.auth import CurrentUser
 from app.api.deps import DbDep
 from app.api.schemas import MemoryResponse, TaskResponse, TraceResponse
@@ -54,6 +56,39 @@ async def forget_everything(user: CurrentUser, db: DbDep) -> dict[str, int]:
     return {"deleted": deleted}
 
 
+#: The verify node writes "ok" for a passing report, because a trace stage
+#: reads as ok/skipped/error. Mapping back keeps the four-valued status the
+#: contract promises: "not_run" must never be rendered as a pass.
+_VERIFY_STATUS = {"ok": "pass", "skipped": "not_run", "stub": "not_run"}
+
+
+def _verification_from(events: list[TraceEvent]) -> VerificationReport | None:
+    """Rebuild the report from what the verify stage recorded.
+
+    Nothing is inferred: every field below was written by the node. Without
+    this the schema promised a report the endpoint never filled, so the trace
+    view could not show whether a response had been checked.
+    """
+    event = next((e for e in events if e.stage == "verify"), None)
+    if event is None:
+        return None
+    detail = event.detail or {}
+    summary = event.summary or ""
+    return VerificationReport(
+        status=_VERIFY_STATUS.get(event.status, event.status),
+        action_checks=[str(line) for line in detail.get("action_checks", [])],
+        grounded=bool(detail.get("grounded", False)),
+        detail=summary.split(": ", 1)[-1] if ": " in summary else summary,
+    )
+
+
+def _routing_from(events: list[TraceEvent]) -> dict[str, Any] | None:
+    event = next((e for e in events if e.stage == "route"), None)
+    if event is None or not event.detail:
+        return None
+    return {k: v for k, v in event.detail.items() if k in {"steps", "rationale", "source"}}
+
+
 @router.get("/traces/{request_id}", response_model=TraceResponse)
 async def get_trace(request_id: str, user: CurrentUser, db: DbDep) -> TraceResponse:
     trace = await TraceRepository(db).get(user.id, request_id)
@@ -76,6 +111,8 @@ async def get_trace(request_id: str, user: CurrentUser, db: DbDep) -> TraceRespo
         raw_input = str(nlp_detail.detail.get("standalone_query", ""))
 
     return TraceResponse(
+        verification_report=_verification_from(events),
+        routing_plan=_routing_from(events),
         request_id=trace.request_id,
         session_id=trace.session_id,
         raw_input=raw_input,

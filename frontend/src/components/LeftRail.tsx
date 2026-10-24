@@ -1,4 +1,6 @@
-/** Workspace navigation. */
+import { ThemeToggle } from "./ThemeToggle";
+
+/** Workspace navigation, account and theme. */
 
 interface Section {
   id: string;
@@ -46,10 +48,17 @@ export function LeftRail({
         ))}
       </ul>
       <div className="spacer" />
-      {email && <p className="rail__foot mono">{email}</p>}
-      <button type="button" className="btn btn--quiet btn--tiny" onClick={onSignOut}>
-        Sign out
-      </button>
+      <div className="rail__account">
+        <ThemeToggle />
+        {email && (
+          <p className="rail__who mono" title={email}>
+            {email}
+          </p>
+        )}
+        <button type="button" className="linkish" onClick={onSignOut}>
+          Sign out
+        </button>
+      </div>
     </nav>
   );
 }

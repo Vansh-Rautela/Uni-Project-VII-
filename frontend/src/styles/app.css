@@ -10,8 +10,10 @@
 }
 
 .main {
-  overflow-y: auto;
-  padding: var(--s-6) var(--s-6) var(--s-7);
+  min-height: 0;          /* so a grid child may scroll instead of growing */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .rail {
@@ -183,35 +185,59 @@
 }
 
 /* ===========================================================================
-   Phase 9: the working panels.
-   Everything below composes the tokens already defined; no new palette.
+   The working panels.
+   Everything here composes the tokens above: no new palette, no sizes off
+   the scale. A panel owns the full height of the work area so its own
+   content decides what scrolls -- the chat thread scrolls, the composer
+   does not.
    =========================================================================== */
 
-/* --- shared panel chrome ------------------------------------------------ */
 .panel {
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
   min-height: 0;
+  flex: 1;
   padding: var(--s-6) var(--s-6) var(--s-5);
-  max-width: 62rem;
+  width: 100%;
+  max-width: 68rem;
+  margin: 0 auto;
 }
-.panel__head { display: flex; flex-direction: column; gap: var(--s-2); }
-.panel__head .muted { max-width: 54ch; }
+/* Panels that are a list or table scroll as a whole; chat manages its own. */
+.panel--scroll { overflow-y: auto; }
 
-.h2 { font-family: var(--font-display); font-size: 1.35rem; font-weight: 650; margin: 0; }
-.h3 { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; margin: var(--s-4) 0 var(--s-2); }
+.panel__head { display: flex; flex-direction: column; gap: var(--s-2); flex: none; }
+.panel__head .muted { max-width: var(--measure); }
+
+.h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+.h3 {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  margin: var(--s-5) 0 var(--s-2);
+}
 .muted { color: var(--muted); margin: 0; }
-.hint  { color: var(--muted-faint); font-size: 0.8rem; }
+.hint  { color: var(--muted-faint); font-size: var(--text-xs); }
 
 .empty {
+  display: grid;
+  place-items: center;
+  gap: var(--s-2);
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius-lg);
-  padding: var(--s-6);
+  padding: var(--s-7) var(--s-5);
+  background: var(--surface);
   text-align: center;
 }
+.empty p { max-width: 42ch; }
 
-.toolbar { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+.toolbar { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; flex: none; }
 
 /* --- buttons ------------------------------------------------------------ */
 .btn--primary {
@@ -222,8 +248,8 @@
 .btn--primary:hover:not(:disabled) { filter: brightness(1.08); }
 .btn--quiet { background: transparent; }
 .btn--danger { color: var(--crit); border-color: color-mix(in oklab, var(--crit) 40%, transparent); }
-.btn--tiny { padding: 0.25rem 0.6rem; font-size: 0.8rem; }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn--tiny { padding: var(--s-1) var(--s-2); font-size: var(--text-xs); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* --- sign in ------------------------------------------------------------ */
 .signin {
@@ -233,17 +259,28 @@
   background: var(--paper);
   padding: var(--s-5);
 }
-.signin__card { width: min(26rem, 100%); display: flex; flex-direction: column; gap: var(--s-3); }
+.signin__card {
+  width: min(26rem, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
 .field { display: flex; flex-direction: column; gap: var(--s-1); }
-.field input {
+.field input,
+.composer input {
   font: inherit;
-  padding: 0.55rem 0.7rem;
+  padding: var(--s-2) var(--s-3);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
 }
-.field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.field input:focus-visible,
+.composer input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
 
 /* --- chat --------------------------------------------------------------- */
 .thread {
@@ -253,69 +290,86 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
-  padding-right: var(--s-2);
+  padding: var(--s-1) var(--s-2) var(--s-4) 0;
 }
+.thread:has(.empty) { justify-content: center; }
+
 .bubble {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   padding: var(--s-3) var(--s-4);
   background: var(--surface);
-  max-width: 48rem;
+  max-width: min(var(--measure), 100%);
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
+  box-shadow: var(--shadow-raise);
 }
-.bubble--user { align-self: flex-end; background: var(--accent-soft); border-color: var(--accent-border); }
+.bubble--user {
+  align-self: flex-end;
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  box-shadow: none;
+}
 .bubble--assistant { align-self: flex-start; }
-.bubble--declined { background: var(--idle-soft); }
-.bubble--asking   { background: var(--warn-soft); border-color: color-mix(in oklab, var(--warn) 30%, transparent); }
-.bubble--pending  { opacity: 0.75; }
-.bubble__text { margin: 0; white-space: pre-wrap; line-height: 1.55; }
+/* State is carried by form as well as colour: a withheld answer is set in
+   the muted ground and keeps its tag, so it reads as declined in greyscale. */
+.bubble--declined { background: var(--surface-sunk); border-style: dashed; }
+.bubble--asking   {
+  background: var(--warn-soft);
+  border-color: color-mix(in oklab, var(--warn) 32%, transparent);
+}
+.bubble--pending  { opacity: 0.7; }
+.bubble__text { margin: 0; white-space: pre-wrap; line-height: 1.6; font-size: var(--text-base); }
 
-.cites { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.85rem; }
+.cites {
+  list-style: none;
+  margin: 0;
+  padding: var(--s-2) 0 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  font-size: var(--text-xs);
+}
 .cites li { display: flex; gap: var(--s-2); align-items: baseline; }
 .cites__n { color: var(--accent); }
 
-.composer { display: flex; gap: var(--s-2); }
-.composer input {
-  flex: 1;
-  font: inherit;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-}
-.composer input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.composer { display: flex; gap: var(--s-2); flex: none; }
+.composer input { flex: 1; }
 
 /* --- tags --------------------------------------------------------------- */
 .tag {
   display: inline-flex;
   align-self: flex-start;
-  font-size: 0.72rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
   letter-spacing: 0.02em;
-  padding: 0.12rem 0.45rem;
+  padding: 1px var(--s-2);
   border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   color: var(--muted);
   background: var(--surface-sunk);
+  white-space: nowrap;
 }
 .tag--ok   { color: var(--ok);   background: var(--ok-soft);   border-color: color-mix(in oklab, var(--ok) 30%, transparent); }
 .tag--warn { color: var(--warn); background: var(--warn-soft); border-color: color-mix(in oklab, var(--warn) 30%, transparent); }
 .tag--idle { color: var(--idle); background: var(--idle-soft); }
 
 /* --- tables ------------------------------------------------------------- */
-.table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .table th {
   text-align: left;
-  font-size: 0.75rem;
-  letter-spacing: 0.04em;
+  font-size: var(--text-2xs);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--muted);
   font-weight: 600;
   padding: var(--s-2) var(--s-3);
   border-bottom: 1px solid var(--line-strong);
+  position: sticky;
+  top: 0;
+  background: var(--paper);
 }
 .table td { padding: var(--s-3); border-bottom: 1px solid var(--line); vertical-align: top; }
 .table tbody tr:hover { background: var(--surface-sunk); }
@@ -332,8 +386,8 @@
   padding: var(--s-3) var(--s-4);
   background: var(--surface);
 }
-.memory__text { margin: var(--s-2) 0 0; }
-.memory__meta { font-size: 0.75rem; margin-top: var(--s-1); }
+.memory__text { margin: var(--s-2) 0 0; max-width: var(--measure); }
+.memory__meta { font-size: var(--text-2xs); margin-top: var(--s-1); }
 
 /* --- notices ------------------------------------------------------------ */
 .notice--ok   { border-color: color-mix(in oklab, var(--ok) 35%, transparent);   background: var(--ok-soft);   color: var(--ok); }
@@ -350,5 +404,106 @@
   background: var(--surface);
 }
 .tstage__head { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
-.tstage__name { font-weight: 600; font-size: 0.82rem; }
-.tstage__summary { margin: var(--s-1) 0 0; color: var(--ink-soft); font-size: 0.88rem; }
+.tstage__name { font-weight: 600; font-size: var(--text-xs); }
+.tstage__summary { margin: var(--s-1) 0 0; color: var(--ink-soft); font-size: var(--text-sm); }
+
+/* --- pipeline rail, once a request has run ------------------------------ */
+/* The bar is the point: a column of numbers makes you read; a column of
+   bars makes the shape of the latency visible at a glance. */
+.stage__run {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+.stage__bar {
+  flex: 1;
+  height: 3px;
+  min-width: 12px;
+  border-radius: 2px;
+  background: var(--surface-sunk);
+  position: relative;
+  overflow: hidden;
+}
+.stage__bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--share, 0) * 100%);
+  background: var(--accent);
+  border-radius: inherit;
+}
+.stage__ms {
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  min-width: 5ch;
+  text-align: right;
+}
+/* A stage that ran is a fact about this request; one that did not is
+   documentation. Dimming the latter keeps the two from reading alike. */
+.rail--right:has(.stage--ran) .stage:not(.stage--ran) .stage__body { opacity: 0.45; }
+
+.rail--right { padding-bottom: var(--s-5); }
+.rail__foot { margin-top: auto; }
+
+/* A secondary affordance inside a message: present, but never competing
+   with the answer it sits under. */
+.linkish {
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-xs);
+  color: var(--accent);
+  cursor: pointer;
+}
+.linkish:hover { text-decoration: underline; }
+.linkish:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
+/* --- rail account block ------------------------------------------------- */
+.rail__account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4) 0;
+  margin-top: var(--s-4);
+  border-top: 1px solid var(--line);
+}
+.rail__who {
+  color: var(--muted-faint);
+  font-size: var(--text-2xs);
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Segmented control. The pressed segment is marked by weight and ground, so
+   the choice survives greyscale and does not rely on the accent alone. */
+.themer {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-sunk);
+}
+.themer__btn {
+  font: inherit;
+  font-size: var(--text-2xs);
+  padding: var(--s-1) var(--s-2);
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.themer__btn + .themer__btn { border-left: 1px solid var(--line); }
+.themer__btn:hover { color: var(--ink); }
+.themer__btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+}
+.themer__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

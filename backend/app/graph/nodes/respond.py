@@ -20,6 +20,29 @@ from app.graph.deps import GraphDeps
 from app.graph.state import AgentState, NodeFn, TraceEvent
 
 
+def _nothing_ran(state: AgentState) -> str:
+    """What to say when no agent produced anything.
+
+    "I was not able to produce an answer" is true but useless: it tells the
+    user nothing about why, and leaves them with no next move. When the
+    Supervisor decided the request needed no agent, say that and give its
+    reason -- a routing decision the user can see is one they can argue with.
+    """
+    plan = state.routing_plan
+    if plan is not None and not plan.steps:
+        reason = (plan.rationale or "").strip()
+        return (
+            "I did not route that to any of my agents, so I have no answer for "
+            "you. "
+            + (f"The reason given was: {reason}" if reason else "No reason was given.")
+            + " If it was about one of your documents, try naming the document."
+        )
+    return (
+        "I was not able to produce an answer for that. The trace for this "
+        "request shows which stage stopped."
+    )
+
+
 def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
     async def respond(state: AgentState) -> dict[str, Any]:
         if state.clarification_question:
@@ -114,9 +137,7 @@ def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
         if citations:
             parts.append(f"Sources: {_render_sources(citations)}")
 
-        response = "\n\n".join(p for p in parts if p) or (
-            "I was not able to produce an answer for that."
-        )
+        response = "\n\n".join(p for p in parts if p) or _nothing_ran(state)
         return {
             "final_response": response,
             "citations": citations,

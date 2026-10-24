@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError, api, type ChatReply, type Citation } from "../lib/api";
+import { ApiError, api, type ChatReply, type Citation, type Trace } from "../lib/api";
 
 /**
  * The conversation.
@@ -12,6 +12,25 @@ import { ApiError, api, type ChatReply, type Citation } from "../lib/api";
  * pipeline: the stage rail shows where the request is while it runs.
  */
 
+/** The response text already ends with a "Sources: ..." line for clients
+ *  that cannot render structure. This view renders citations as their own
+ *  list, so repeating the line would say the same thing twice. */
+function stripSourceLine(text: string): string {
+  return text.replace(/\n*\s*Sources:.*$/s, "").trimEnd();
+}
+
+/** Several chunks often come from one page. The reader cares which document
+ *  and page backed the answer, not how many chunks it took. */
+function distinct(citations: Citation[]): Citation[] {
+  const seen = new Set<string>();
+  return citations.filter((c) => {
+    const key = `${c.document_id}:${c.page_number ?? ""}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 interface Entry {
   id: string;
   role: "user" | "assistant";
@@ -22,7 +41,13 @@ interface Entry {
   requestId?: string;
 }
 
-export function Chat({ onInspectTrace }: { onInspectTrace: (requestId: string) => void }) {
+export function Chat({
+  onInspectTrace,
+  onTrace,
+}: {
+  onInspectTrace: (requestId: string) => void;
+  onTrace: (trace: Trace | null) => void;
+}) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -43,6 +68,7 @@ export function Chat({ onInspectTrace }: { onInspectTrace: (requestId: string) =
     setDraft("");
     setBusy(true);
     setError(null);
+    onTrace(null);
 
     try {
       const reply: ChatReply = await api.chat(message, sessionId);
@@ -52,13 +78,20 @@ export function Chat({ onInspectTrace }: { onInspectTrace: (requestId: string) =
         {
           id: reply.request_id,
           role: "assistant",
-          text: reply.clarification_question ?? reply.response,
-          citations: reply.citations,
+          text: reply.clarification_question ?? stripSourceLine(reply.response),
+          citations: distinct(reply.citations),
           declined: reply.declined,
           clarification: Boolean(reply.clarification_question),
           requestId: reply.request_id,
         },
       ]);
+      // The rail reads the trace of the request that just ran. A failure to
+      // fetch it leaves the rail idle rather than failing the reply.
+      try {
+        onTrace(await api.trace(reply.request_id));
+      } catch {
+        onTrace(null);
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "The request failed.");
     } finally {
@@ -112,10 +145,10 @@ export function Chat({ onInspectTrace }: { onInspectTrace: (requestId: string) =
             {entry.requestId && (
               <button
                 type="button"
-                className="btn btn--quiet btn--tiny"
+                className="linkish"
                 onClick={() => onInspectTrace(entry.requestId as string)}
               >
-                Inspect trace
+                Inspect trace →
               </button>
             )}
           </article>

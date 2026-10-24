@@ -46,7 +46,7 @@ export function Memory() {
   }
 
   return (
-    <section className="panel">
+    <section className="panel panel--scroll">
       <header className="panel__head">
         <h1 className="h2">Memory</h1>
         <p className="muted">

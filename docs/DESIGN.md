@@ -63,12 +63,24 @@ A three-pane console: navigation rail, work area, inspector rail.
 └──────────┴───────────────────────────┴──────────────────┘
 ```
 
-**The pipeline rail is the signature element.** It renders the nine
-lifecycle stages in order, connected by a vertical rule. The numbering earns
-its place because the content genuinely is a sequence — stage 4 cannot run
-before stage 3 — so the structure encodes something true rather than
-decorating a list. Once a request has run, each row carries its latency bar,
-model badge and expandable payload.
+**The pipeline rail is the signature element.** It renders the ten lifecycle
+stages in order, connected by a vertical rule. The numbering earns its place
+because the content genuinely is a sequence — stage 4 cannot run before
+stage 3 — so the structure encodes something true rather than decorating a
+list.
+
+The rail has two modes. Idle, it documents the lifecycle. Once a request has
+run it becomes a readout of *that* request: per stage, what happened, which
+agent did it, and how long it took, with each bar scaled against the slowest
+stage. The bar is the point — a column of numbers makes you read, a column of
+bars makes the shape of the latency visible at a glance, and in practice it is
+how the Supervisor's cost became obvious. Stages that did not run this time
+are dimmed rather than hidden, so "skipped" stays distinguishable from
+"absent".
+
+The rail deliberately stops at the summary. Full payloads, the verification
+report and the tool-call table live in the **Traces** panel, because summary
+before detail means the rail has to stay scannable at a glance.
 
 Assistant prose is capped at `68ch`; data tables and wide payloads scroll
 inside their own containers so the page body never scrolls sideways.
@@ -76,14 +88,27 @@ inside their own containers so the page body never scrolls sideways.
 ## Honesty in the interface
 
 Navigation items and pipeline stages that are not built yet show the phase
-number that builds them, rather than rendering an empty success state. The
-rail header reads "0/9 built" today. This costs nothing and keeps the UI from
-implying capability the code does not have — the same standard the
-documentation is held to.
+number that builds them, rather than rendering an empty success state. Every
+stage is now built, so the header reads "10/10 built"; the mechanism is kept
+because the next stage added must be able to show itself as unbuilt again.
+This costs nothing and keeps the UI from implying capability the code does not
+have — the same standard the documentation is held to.
+
+The same rule governs what the console says when nothing happened. A request
+the Supervisor routed to no agent used to produce "I was not able to produce
+an answer for that", which is true and useless. It now names the decision and
+its reason, because a routing choice the user can see is one they can argue
+with.
 
 ## Themes
 
-Both themes are designed, not inverted. Tokens are defined three times: the
+Both themes are designed, not inverted, and both are reachable: a three-state
+control in the rail footer offers Auto, Light and Dark. "Auto" stamps nothing
+on the root element and lets `prefers-color-scheme` decide; an explicit choice
+stamps `data-theme` and persists. A designed theme no one can select is a
+theme that does not exist.
+
+Tokens are defined three times: the
 bare `:root` block carries the complete light palette, a
 `prefers-color-scheme: dark` block guarded with `:root:not([data-theme="light"])`
 redefines them for the default "system" setting, and `:root[data-theme="dark"]`

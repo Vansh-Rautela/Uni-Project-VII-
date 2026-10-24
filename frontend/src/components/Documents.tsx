@@ -53,7 +53,7 @@ export function Documents() {
   }
 
   return (
-    <section className="panel">
+    <section className="panel panel--scroll">
       <header className="panel__head">
         <h1 className="h2">Documents</h1>
         <p className="muted">
