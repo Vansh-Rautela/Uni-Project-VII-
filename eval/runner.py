@@ -19,7 +19,7 @@ import time
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
@@ -72,14 +72,17 @@ def ablation_flags(name: str) -> AblationFlags:
     return AblationFlags(**fields)
 
 
-def eval_settings(ablation: AblationFlags | None = None) -> Settings:
+def eval_settings(
+    ablation: AblationFlags | None = None, llm_default: str | None = None
+) -> Settings:
     return Settings(
         env="test",
         log_json=False,
         log_level="WARNING",
         # The *model* is faked so a run is deterministic and keyless, and so
-        # these numbers measure the system rather than model variance.
-        llm_default="fake:fake-1",
+        # these numbers measure the system rather than model variance. A live
+        # run passes a real spec here instead; see ``--live``.
+        llm_default=llm_default or "fake:fake-1",
         # The *embedder* is real. Retrieval quality and the sufficiency
         # threshold are part of what is being measured, and a non-semantic
         # embedder cannot measure them: with the hashing embedder, "What is
@@ -371,8 +374,23 @@ async def check_database(
     return checks
 
 
+def stage_ms_from(trace: dict[str, Any]) -> dict[str, float]:
+    """Total time per stage, from the trace's own per-node timings.
+
+    Summed rather than taken once: a stage can run more than once in a turn
+    (the agents node runs per routed agent), and its cost is the total.
+    """
+    totals: dict[str, float] = {}
+    for event in trace.get("events", []):
+        stage = event.get("stage")
+        if not stage:
+            continue
+        totals[stage] = totals.get(stage, 0.0) + float(event.get("latency_ms") or 0.0)
+    return totals
+
+
 async def run_scenario(
-    scenario: Scenario, settings: Settings, engine: Any, embedder: Any
+    scenario: Scenario, settings: Settings, engine: Any, embedder: Any, live: bool = False
 ) -> ScenarioRecord:
     from app.core.config import get_settings
     from app.db.session import get_db
@@ -385,11 +403,16 @@ async def run_scenario(
 
     fake = FakeLLM()
     registry = LLMRegistry(settings)
-    registry.register("fake:fake-1", fake)
+    if not live:
+        registry.register("fake:fake-1", fake)
+    # In live mode every agent, the NLP fallback leg and the sufficiency judge
+    # all go to the configured provider, so nothing in the measured path is
+    # scripted. ``for_agent`` honours any per-agent override in the settings.
+    model: Any = registry.for_agent("nlp") if live else fake
     artifacts = Path(settings.nlp.artifacts_dir)
     classifier = IntentClassifier(artifacts / "intent")
     tagger = EntityTagger(artifacts / "entities")
-    analyzer = NLPAnalyzer(settings, classifier=classifier, tagger=tagger, llm=fake)
+    analyzer = NLPAnalyzer(settings, classifier=classifier, tagger=tagger, llm=model)
 
     app = create_app()
     app.dependency_overrides[get_settings] = lambda: settings
@@ -406,7 +429,7 @@ async def run_scenario(
     app.state.entity_tagger = tagger
     app.state.nlp_analyzer = analyzer
     app.state.agent_team = build_team(registry)
-    app.state.sufficiency_judge = fake
+    app.state.sufficiency_judge = registry.for_agent("knowledge") if live else fake
     app.state.reranker = None
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://eval") as client:
@@ -432,7 +455,8 @@ async def run_scenario(
 
         session_id: str | None = None
         for index, turn in enumerate(scenario.turns):
-            fake.script(*script_for_turn(turn))
+            if not live:
+                fake.script(*script_for_turn(turn))
             started = time.perf_counter()
             payload: dict[str, Any] = {"message": turn.user}
             if session_id:
@@ -465,6 +489,7 @@ async def run_scenario(
                     user=turn.user,
                     response=body["response"],
                     latency_ms=elapsed,
+                    stage_ms=stage_ms_from(trace),
                     input_tokens=trace["total_input_tokens"],
                     output_tokens=trace["total_output_tokens"],
                     checks=check_turn(turn, body, trace["tool_calls"], trace),
@@ -497,7 +522,9 @@ async def main_async(args: argparse.Namespace) -> int:
         return 1
 
     ablation_name = getattr(args, "ablation", "full") or "full"
-    settings = eval_settings(ablation_flags(ablation_name))
+    live = bool(getattr(args, "live", False))
+    live_spec = getattr(args, "model", None) or Settings().llm_default
+    settings = eval_settings(ablation_flags(ablation_name), live_spec if live else None)
     engine = create_async_engine(EVAL_DSN, poolclass=None)
 
     run_id = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-{uuid.uuid4().hex[:6]}"
@@ -511,9 +538,13 @@ async def main_async(args: argparse.Namespace) -> int:
         await engine.dispose()
         return 2
 
+    if live:
+        print(f"live mode: every model call goes to {live_spec}; nothing is scripted.")
+        print("This measures the real system end to end. It is not a gate.\n")
+
     records: list[ScenarioRecord] = []
     for scenario in scenarios:
-        record = await run_scenario(scenario, settings, engine, embedder)
+        record = await run_scenario(scenario, settings, engine, embedder, live=live)
         records.append(record)
         mark = "PASS" if record.passed else "FAIL"
         na = sum(1 for c in record.all_checks if c.outcome == "n/a")
@@ -532,21 +563,40 @@ async def main_async(args: argparse.Namespace) -> int:
         "started_at": datetime.now(UTC).isoformat(),
         "git_sha": git_sha(),
         "phase": CURRENT_PHASE,
-        "mode": ("real NLP models + real embedder; scripted FakeLLM for answer drafting"),
+        "mode": (
+            f"real NLP models + real embedder + live model ({live_spec}); nothing scripted"
+            if live
+            else "real NLP models + real embedder; scripted FakeLLM for answer drafting"
+        ),
+        "live": live,
+        "llm": live_spec if live else "fake:fake-1",
         "ablation": ablation_name,
         "ablation_diff": settings.ablation.diff_from_full(),
         "embedder": embedder.name,
         "seed": settings.seed,
     }
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    write_reports(
-        RESULTS_DIR, metadata, summary, records, stem=getattr(args, "out", None) or "latest"
-    )
+    # A live run never overwrites `latest`: the scripted run is what gates a
+    # commit, and a live result is a measurement taken against one provider on
+    # one day. Mixing them would make the gating file unreproducible.
+    stem = getattr(args, "out", None) or ("live" if live else "latest")
+    write_reports(RESULTS_DIR, metadata, summary, records, stem=stem)
 
     passed = summary["scenarios"]["passed"]  # type: ignore[index]
     total = summary["scenarios"]["total"]  # type: ignore[index]
     print(f"\n{passed}/{total} scenarios passed")
-    print("results -> eval/results/latest.json, eval/results/latest.md")
+
+    stages = cast("dict[str, dict[str, float]]", summary["stage_latency_ms"])
+    if stages:
+        print("\nwhere the time goes (mean ms, share of a turn):")
+        for stage, row in list(stages.items())[:8]:
+            print(f"  {stage:<14} {row['mean']:>8.0f}  {row['share_of_turn'] * 100:>5.1f}%")
+
+    print(f"\nresults -> eval/results/{stem}.json, eval/results/{stem}.md")
+    if live:
+        # Model variance is the thing being measured here, so a scenario that
+        # fails is a finding to read, not a broken build.
+        return 0
     return 0 if passed == total else 1
 
 
@@ -592,6 +642,15 @@ def main() -> int:
     parser.add_argument(
         "--out",
         help="write results under this name instead of 'latest'",
+    )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="use the configured provider instead of scripted FakeLLM; writes to 'live'",
+    )
+    parser.add_argument(
+        "--model",
+        help="provider:model for --live (default: LLM_DEFAULT from the environment)",
     )
     args = parser.parse_args()
     if not prepare_database():

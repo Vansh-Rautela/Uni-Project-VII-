@@ -12,38 +12,39 @@ Produced by `make nlp-baselines`. Every number is from a real run.
 | --- | ---: | ---: | ---: | ---: |
 | Keyword rules | 0.825 | 0.840 | 0.845 | 0.0 ms/ex |
 | TF-IDF + LogReg | 0.742 | 0.737 | 0.736 | 0.1 ms/ex |
+| LLM few-shot | 0.899 | 0.900 | 0.899 | 1440.7 ms/ex |
 
 ### Per-class F1
 
-| Intent | Keyword rules | TF-IDF + LogReg | Support |
-| --- | ---: | ---: | ---: |
-| `ask_document_question` | 0.789 | 0.577 | 22 |
-| `extract_information` | 0.829 | 0.800 | 22 |
-| `summarise` | 0.930 | 0.526 | 22 |
-| `compare_documents` | 0.977 | 0.842 | 22 |
-| `create_task` | 0.743 | 0.545 | 22 |
-| `update_task` | 0.703 | 0.792 | 22 |
-| `list_tasks` | 0.952 | 0.714 | 22 |
-| `set_reminder` | 1.000 | 0.978 | 22 |
-| `analyse_tasks` | 1.000 | 0.809 | 22 |
-| `chitchat_or_other` | 0.478 | 0.780 | 19 |
+| Intent | Keyword rules | TF-IDF + LogReg | LLM few-shot | Support |
+| --- | ---: | ---: | ---: | ---: |
+| `ask_document_question` | 0.789 | 0.577 | 0.759 | 22 |
+| `extract_information` | 0.829 | 0.800 | 0.700 | 22 |
+| `summarise` | 0.930 | 0.526 | 0.778 | 22 |
+| `compare_documents` | 0.977 | 0.842 | 1.000 | 22 |
+| `create_task` | 0.743 | 0.545 | 0.952 | 22 |
+| `update_task` | 0.703 | 0.792 | 0.913 | 22 |
+| `list_tasks` | 0.952 | 0.714 | 0.977 | 22 |
+| `set_reminder` | 1.000 | 0.978 | 0.978 | 22 |
+| `analyse_tasks` | 1.000 | 0.809 | 1.000 | 22 |
+| `chitchat_or_other` | 0.478 | 0.780 | 0.944 | 19 |
 
-### Confusion matrix — Keyword rules (best macro-F1)
+### Confusion matrix — LLM few-shot (best macro-F1)
 
 Rows are gold, columns predicted.
 
 ```
                        ask_do extrac summar compar create update list_t set_re analys chitch
-ask_document_question      15      ·      ·      ·      ·      ·      ·      ·      ·      7
-extract_information         ·     17      ·      ·      ·      ·      ·      ·      ·      5
-summarise                   ·      ·     20      ·      ·      ·      ·      ·      ·      2
-compare_documents           ·      ·      ·     21      ·      ·      ·      ·      ·      1
-create_task                 ·      ·      1      ·     13      2      ·      ·      ·      6
-update_task                 ·      ·      ·      ·      ·     13      ·      ·      ·      9
-list_tasks                  ·      ·      ·      ·      ·      ·     20      ·      ·      2
+ask_document_question      22      ·      ·      ·      ·      ·      ·      ·      ·      ·
+extract_information         8     14      ·      ·      ·      ·      ·      ·      ·      ·
+summarise                   6      2     14      ·      ·      ·      ·      ·      ·      ·
+compare_documents           ·      ·      ·     22      ·      ·      ·      ·      ·      ·
+create_task                 ·      ·      ·      ·     20      2      ·      ·      ·      ·
+update_task                 ·      ·      ·      ·      ·     21      ·      1      ·      ·
+list_tasks                  ·      1      ·      ·      ·      ·     21      ·      ·      ·
 set_reminder                ·      ·      ·      ·      ·      ·      ·     22      ·      ·
 analyse_tasks               ·      ·      ·      ·      ·      ·      ·      ·     22      ·
-chitchat_or_other           1      2      ·      ·      ·      ·      ·      ·      ·     16
+chitchat_or_other           ·      1      ·      ·      ·      1      ·      ·      ·     17
 ```
 
 ### Most frequent confusions
@@ -58,27 +59,32 @@ chitchat_or_other           1      2      ·      ·      ·      ·      ·    
 | TF-IDF + LogReg | `ask_document_question` | `extract_information` | 7 |
 | TF-IDF + LogReg | `compare_documents` | `ask_document_question` | 6 |
 | TF-IDF + LogReg | `create_task` | `update_task` | 6 |
+| LLM few-shot | `extract_information` | `ask_document_question` | 8 |
+| LLM few-shot | `summarise` | `ask_document_question` | 6 |
+| LLM few-shot | `summarise` | `extract_information` | 2 |
+| LLM few-shot | `create_task` | `update_task` | 2 |
 
 ## Entity extraction
 
 | Model | Precision | Recall | F1 | Note |
 | --- | ---: | ---: | ---: | --- |
 | Regex + gazetteer | 0.834 | 0.510 | 0.633 | val F1 0.966 on *seen* values |
+| LLM few-shot | 0.877 | 0.647 | 0.745 | 9 predicted strings absent from the utterance |
 
 The gazetteer scores **0.966** on validation (entity values it has seen) and **0.633** on test (values held out of training). That gap is the measurement: without held-out values, entity extraction on this data is a dictionary lookup and a trained tagger would have nothing to improve on.
 
 ### Per-tag F1 (test)
 
-| Tag | Regex + gazetteer | Support |
-| --- | ---: | ---: |
-| `DOCUMENT_REF` | 0.500 | 106 |
-| `TASK_REF` | 0.000 | 33 |
-| `TASK_TITLE` | 0.000 | 22 |
-| `DATE_TIME_EXPR` | 1.000 | 48 |
-| `PRIORITY` | 1.000 | 18 |
-| `STATUS` | 1.000 | 24 |
-| `PERSON` | 0.000 | 17 |
-| `REFERENCE_PRONOUN` | 0.720 | 18 |
+| Tag | Regex + gazetteer | LLM few-shot | Support |
+| --- | ---: | ---: | ---: |
+| `DOCUMENT_REF` | 0.500 | 0.836 | 106 |
+| `TASK_REF` | 0.000 | 0.842 | 33 |
+| `TASK_TITLE` | 0.000 | 0.723 | 22 |
+| `DATE_TIME_EXPR` | 1.000 | 0.744 | 48 |
+| `PRIORITY` | 1.000 | 0.690 | 18 |
+| `STATUS` | 1.000 | 0.545 | 24 |
+| `PERSON` | 0.000 | 0.667 | 17 |
+| `REFERENCE_PRONOUN` | 0.720 | 0.308 | 18 |
 
 ## Error analysis
 
@@ -113,6 +119,22 @@ Accuracy by noise: clean 0.718 (122/170), noisy 0.830 (39/47)
 | Summarise what the invoice says about payment terms. | `summarise` | `ask_document_question` | neutral | no |
 | sorry, please contrast the liability limits in the NDA with lease.pdf. | `compare_documents` | `ask_document_question` | formal | no |
 | Show the low priority ones. | `list_tasks` | `analyse_tasks` | neutral | no |
+
+### LLM few-shot
+
+Accuracy by style: casual 0.962 (25/26), formal 1.000 (46/46), neutral 0.843 (107/127), terse 0.944 (17/18)  
+Accuracy by noise: clean 0.912 (155/170), noisy 0.851 (40/47)
+
+| Utterance | Gold | Predicted | Style | Noisy |
+| --- | --- | --- | --- | --- |
+| Summarise what the NDA says about liability limits. | `summarise` | `ask_document_question` | neutral | no |
+| ok so summarise what the third file says about liability limits | `summarise` | `ask_document_question` | neutral | yes |
+| Move them to 5:30pm. | `update_task` | `set_reminder` | neutral | no |
+| Put send the signed contract back on the list for the first of next month. | `create_task` | `update_task` | neutral | no |
+| Summarise what service-agreement.docx says about notice peridos. | `summarise` | `ask_document_question` | neutral | yes |
+| undo that | `chitchat_or_other` | `update_task` | neutral | no |
+| When is the delivery window in the NDA | `extract_information` | `ask_document_question` | neutral | yes |
+| ok so when is the notice period in the third file? | `extract_information` | `ask_document_question` | neutral | no |
 
 ## Test split composition
 

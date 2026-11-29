@@ -20,7 +20,12 @@ from typing import Any
 
 from app.agents.base import AgentContext
 from app.agents.contracts import Intent, RoutingPlan, RoutingStep
-from app.agents.supervisor import fallback_plan, plan_from_decision
+from app.agents.supervisor import (
+    fallback_plan,
+    ground_undated_task,
+    plan_from_decision,
+    recover_empty_plan,
+)
 from app.graph.deps import GraphDeps
 from app.graph.state import AgentState, NodeFn, TraceEvent
 
@@ -63,10 +68,32 @@ def make_route(deps: GraphDeps) -> NodeFn:
                         agent="supervisor",
                         status="stub",
                         summary=plan.rationale,
-                        detail={"steps": [s.model_dump() for s in plan.steps]},
+                        detail={
+                            "steps": [s.model_dump() for s in plan.steps],
+                            "source": plan.source,
+                        },
                     )
                 ],
             }
+
+        document_count = await _document_count(deps)
+        has_resolved_date = bool(
+            analysis and any(t.resolved for t in analysis.normalised_times)
+        )
+
+        def grounded(plan: RoutingPlan) -> tuple[RoutingPlan, bool]:
+            # DECISIONS #104: an undated task request looks in the documents
+            # first. Decided from the normaliser's output, not by the model.
+            if not deps.settings.ablation.multi_agent:
+                return plan, False
+            updated = ground_undated_task(
+                plan,
+                intent,
+                instruction,
+                has_resolved_date=has_resolved_date,
+                document_count=document_count,
+            )
+            return (updated, True) if updated is not None else (plan, False)
 
         outcome = await team.supervisor.run(
             AgentContext(
@@ -79,42 +106,42 @@ def make_route(deps: GraphDeps) -> NodeFn:
                 memories=state.retrieved_long_term_memories,
                 extra={
                     "intent_confidence": analysis.intent_confidence if analysis else 0.0,
-                    "document_count": await _document_count(deps),
+                    "document_count": document_count,
                 },
             )
         )
 
         if outcome.result is None:
-            plan = fallback_plan(intent, instruction)
+            plan, lookup_added = grounded(fallback_plan(intent, instruction))
             event = outcome.to_trace("route")
             event.summary = f"{outcome.summary}; fell back to the intent map"
             event.detail = {
                 **event.detail,
                 "fallback": True,
                 "steps": [s.model_dump() for s in plan.steps],
+                "source": plan.source,
+                "lookup_added": lookup_added,
             }
             return {"routing_plan": plan, "trace": [event]}
 
         plan = plan_from_decision(outcome.result)
 
-        # DECISIONS #77: "no agent is needed" is an explicit decision, not an
-        # empty list. A Supervisor that returns no steps while the classifier
-        # is confident the request needs one, and gives no override reason,
-        # has dropped the request rather than decided about it. The map wins,
-        # and the disagreement is recorded (DECISIONS #88).
-        dropped = False
-        if not plan.steps and not outcome.result.override_reason:
-            mapped = fallback_plan(intent, instruction)
-            if mapped.steps:
-                dropped = True
-                plan = mapped.model_copy(
-                    update={
-                        "rationale": (
-                            f"supervisor returned no steps for intent {intent} without an "
-                            "override reason; used the intent map"
-                        )
-                    }
-                )
+        # DECISIONS #77/#88/#103: "no agent is needed" is an explicit, explained
+        # decision, not an empty list. An empty plan with no override reason,
+        # or one that says agents are needed and names none, has dropped the
+        # request rather than decided about it. The map wins, and the
+        # disagreement is recorded.
+        recovered = recover_empty_plan(
+            outcome.result,
+            plan,
+            intent,
+            instruction,
+            intent_confidence=analysis.intent_confidence if analysis else 0.0,
+        )
+        dropped = recovered is not None
+        if recovered is not None:
+            plan = recovered
+        plan, lookup_added = grounded(plan)
 
         event = outcome.to_trace("route")
         event.detail = {
@@ -126,8 +153,12 @@ def make_route(deps: GraphDeps) -> NodeFn:
             "needs_agents": outcome.result.needs_agents,
             "rationale": outcome.result.rationale,
             "steps": [s.model_dump() for s in plan.steps],
+            "source": plan.source,
             "empty_plan_overridden": dropped,
+            "lookup_added": lookup_added,
         }
+        if lookup_added:
+            event.summary = f"{event.summary}; knowledge lookup added before an undated task"
         if dropped:
             event.summary = f"{event.summary}; empty plan replaced from the intent map"
         return {"routing_plan": plan, "trace": [event]}

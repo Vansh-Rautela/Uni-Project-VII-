@@ -1,20 +1,102 @@
 [
   {
     "ablation": "full",
-    "passed": 11,
-    "total": 11,
+    "passed": 12,
+    "total": 12,
     "failed_ids": [],
-    "metrics": {},
+    "metrics": {
+      "intent": {
+        "passed": 8,
+        "total": 8,
+        "not_applicable": 0
+      },
+      "routing": {
+        "passed": 13,
+        "total": 13,
+        "not_applicable": 0
+      },
+      "tool_selection": {
+        "passed": 11,
+        "total": 11,
+        "not_applicable": 0
+      },
+      "tool_parameters": {
+        "passed": 11,
+        "total": 11,
+        "not_applicable": 0
+      },
+      "grounding_behaviour": {
+        "passed": 7,
+        "total": 7,
+        "not_applicable": 0
+      },
+      "response_content": {
+        "passed": 16,
+        "total": 16,
+        "not_applicable": 0
+      },
+      "clarification": {
+        "passed": 1,
+        "total": 1,
+        "not_applicable": 0
+      },
+      "final_db_state": {
+        "passed": 18,
+        "total": 18,
+        "not_applicable": 0
+      }
+    },
     "diff": {
       "nlp_intent_variant": "finetuned"
     }
   },
   {
     "ablation": "no_long_term_memory",
-    "passed": 11,
-    "total": 11,
+    "passed": 12,
+    "total": 12,
     "failed_ids": [],
-    "metrics": {},
+    "metrics": {
+      "intent": {
+        "passed": 8,
+        "total": 8,
+        "not_applicable": 0
+      },
+      "routing": {
+        "passed": 13,
+        "total": 13,
+        "not_applicable": 0
+      },
+      "tool_selection": {
+        "passed": 11,
+        "total": 11,
+        "not_applicable": 0
+      },
+      "tool_parameters": {
+        "passed": 11,
+        "total": 11,
+        "not_applicable": 0
+      },
+      "grounding_behaviour": {
+        "passed": 7,
+        "total": 7,
+        "not_applicable": 0
+      },
+      "response_content": {
+        "passed": 16,
+        "total": 16,
+        "not_applicable": 0
+      },
+      "clarification": {
+        "passed": 1,
+        "total": 1,
+        "not_applicable": 0
+      },
+      "final_db_state": {
+        "passed": 18,
+        "total": 18,
+        "not_applicable": 0
+      }
+    },
     "diff": {
       "long_term_memory": false,
       "nlp_intent_variant": "finetuned"
@@ -22,10 +104,51 @@
   },
   {
     "ablation": "no_short_term_context",
-    "passed": 11,
-    "total": 11,
+    "passed": 12,
+    "total": 12,
     "failed_ids": [],
-    "metrics": {},
+    "metrics": {
+      "intent": {
+        "passed": 8,
+        "total": 8,
+        "not_applicable": 0
+      },
+      "routing": {
+        "passed": 13,
+        "total": 13,
+        "not_applicable": 0
+      },
+      "tool_selection": {
+        "passed": 11,
+        "total": 11,
+        "not_applicable": 0
+      },
+      "tool_parameters": {
+        "passed": 11,
+        "total": 11,
+        "not_applicable": 0
+      },
+      "grounding_behaviour": {
+        "passed": 7,
+        "total": 7,
+        "not_applicable": 0
+      },
+      "response_content": {
+        "passed": 16,
+        "total": 16,
+        "not_applicable": 0
+      },
+      "clarification": {
+        "passed": 1,
+        "total": 1,
+        "not_applicable": 0
+      },
+      "final_db_state": {
+        "passed": 18,
+        "total": 18,
+        "not_applicable": 0
+      }
+    },
     "diff": {
       "short_term_context": false,
       "reference_resolution": false,
@@ -34,10 +157,51 @@
   },
   {
     "ablation": "no_verification",
-    "passed": 11,
-    "total": 11,
+    "passed": 12,
+    "total": 12,
     "failed_ids": [],
-    "metrics": {},
+    "metrics": {
+      "intent": {
+        "passed": 8,
+        "total": 8,
+        "not_applicable": 0
+      },
+      "routing": {
+        "passed": 13,
+        "total": 13,
+        "not_applicable": 0
+      },
+      "tool_selection": {
+        "passed": 11,
+        "total": 11,
+        "not_applicable": 0
+      },
+      "tool_parameters": {
+        "passed": 11,
+        "total": 11,
+        "not_applicable": 0
+      },
+      "grounding_behaviour": {
+        "passed": 7,
+        "total": 7,
+        "not_applicable": 0
+      },
+      "response_content": {
+        "passed": 16,
+        "total": 16,
+        "not_applicable": 0
+      },
+      "clarification": {
+        "passed": 1,
+        "total": 1,
+        "not_applicable": 0
+      },
+      "final_db_state": {
+        "passed": 18,
+        "total": 18,
+        "not_applicable": 0
+      }
+    },
     "diff": {
       "action_verification": false,
       "grounding_verification": false,
@@ -46,10 +210,51 @@
   },
   {
     "ablation": "no_retrieval_threshold",
-    "passed": 11,
-    "total": 11,
+    "passed": 12,
+    "total": 12,
     "failed_ids": [],
-    "metrics": {},
+    "metrics": {
+      "intent": {
+        "passed": 8,
+        "total": 8,
+        "not_applicable": 0
+      },
+      "routing": {
+        "passed": 13,
+        "total": 13,
+        "not_applicable": 0
+      },
+      "tool_selection": {
+        "passed": 11,
+        "total": 11,
+        "not_applicable": 0
+      },
+      "tool_parameters": {
+        "passed": 11,
+        "total": 11,
+        "not_applicable": 0
+      },
+      "grounding_behaviour": {
+        "passed": 7,
+        "total": 7,
+        "not_applicable": 0
+      },
+      "response_content": {
+        "passed": 16,
+        "total": 16,
+        "not_applicable": 0
+      },
+      "clarification": {
+        "passed": 1,
+        "total": 1,
+        "not_applicable": 0
+      },
+      "final_db_state": {
+        "passed": 18,
+        "total": 18,
+        "not_applicable": 0
+      }
+    },
     "diff": {
       "retrieval_threshold": false,
       "nlp_intent_variant": "finetuned"
@@ -58,7 +263,7 @@
   {
     "ablation": "single_agent",
     "passed": 1,
-    "total": 11,
+    "total": 12,
     "failed_ids": [
       "answer_from_document",
       "decline_without_evidence",
@@ -69,9 +274,51 @@
       "multi_step_task_and_reminder",
       "analysis_reports_real_task_counts",
       "malformed_proposal_is_rejected",
-      "entities_are_extracted"
+      "entities_are_extracted",
+      "compare_two_versions"
     ],
-    "metrics": {},
+    "metrics": {
+      "intent": {
+        "passed": 8,
+        "total": 8,
+        "not_applicable": 0
+      },
+      "routing": {
+        "passed": 0,
+        "total": 13,
+        "not_applicable": 0
+      },
+      "tool_selection": {
+        "passed": 4,
+        "total": 11,
+        "not_applicable": 0
+      },
+      "tool_parameters": {
+        "passed": 5,
+        "total": 12,
+        "not_applicable": 0
+      },
+      "grounding_behaviour": {
+        "passed": 6,
+        "total": 7,
+        "not_applicable": 0
+      },
+      "response_content": {
+        "passed": 11,
+        "total": 16,
+        "not_applicable": 0
+      },
+      "clarification": {
+        "passed": 1,
+        "total": 1,
+        "not_applicable": 0
+      },
+      "final_db_state": {
+        "passed": 9,
+        "total": 18,
+        "not_applicable": 0
+      }
+    },
     "diff": {
       "multi_agent": false,
       "nlp_intent_variant": "finetuned"
@@ -80,16 +327,58 @@
   {
     "ablation": "rule_intent",
     "passed": 5,
-    "total": 11,
+    "total": 12,
     "failed_ids": [
       "answer_from_document",
       "create_task_from_document",
       "followup_reference",
       "ambiguous_task_asks_first",
       "out_of_scope_is_not_retrieved",
-      "analysis_reports_real_task_counts"
+      "analysis_reports_real_task_counts",
+      "compare_two_versions"
     ],
-    "metrics": {},
+    "metrics": {
+      "intent": {
+        "passed": 1,
+        "total": 8,
+        "not_applicable": 0
+      },
+      "routing": {
+        "passed": 13,
+        "total": 13,
+        "not_applicable": 0
+      },
+      "tool_selection": {
+        "passed": 8,
+        "total": 11,
+        "not_applicable": 0
+      },
+      "tool_parameters": {
+        "passed": 10,
+        "total": 11,
+        "not_applicable": 0
+      },
+      "grounding_behaviour": {
+        "passed": 7,
+        "total": 7,
+        "not_applicable": 0
+      },
+      "response_content": {
+        "passed": 15,
+        "total": 16,
+        "not_applicable": 0
+      },
+      "clarification": {
+        "passed": 0,
+        "total": 1,
+        "not_applicable": 0
+      },
+      "final_db_state": {
+        "passed": 18,
+        "total": 18,
+        "not_applicable": 0
+      }
+    },
     "diff": {
       "nlp_intent_variant": "rule"
     }

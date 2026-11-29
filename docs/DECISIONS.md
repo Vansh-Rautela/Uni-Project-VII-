@@ -931,3 +931,122 @@ than inversions, but nothing in the UI could select between them. A
 three-state control (Auto / Light / Dark) now sits in the rail footer; Auto
 stamps nothing and defers to `prefers-color-scheme`. A designed theme no one
 can select is a theme that does not exist.
+
+**#100 — Latency is reported per stage, not as one number.**
+`make eval` reported a single end-to-end figure, which cannot distinguish a
+slow model from a slow system — and the two have different fixes. Each turn
+now records the trace's own per-stage timings and the summary reports mean,
+p95 and share of a turn for each. The first run of it was informative in a way
+the single number never was: under a scripted model the NLP layer is 76% of a
+turn, and `route`, `agents` and `verify` are rounding errors. Shares are
+averaged over every turn rather than over the turns a stage ran in, so they
+are comparable across stages and sum to the turn.
+
+**#101 — A live-model run is a separate file, not a separate harness.**
+The evaluation report had an outstanding gap: reported latency was scripted
+overhead, with no measurement of the real wait. Writing a second harness would
+have meant two definitions of "the suite". Instead `--live` routes every model
+call — agents, the NLP fallback leg and the sufficiency judge — to the
+configured provider and skips scripting, and the identical scenarios run.
+Results go to `eval/results/live.*`, never `latest.*`: the scripted run is
+what gates a commit, and a live result is one provider on one day. For the
+same reason a live run exits 0 even when scenarios fail — under a live model
+the suite is measuring the model as well as the system, so a failure is a
+finding to read rather than a broken build.
+
+**#102 — The live run found a second way to drop a request, and it is recorded rather than patched.**
+#88 added a guard: an empty routing plan with no override reason is replaced
+from the intent map. The first live run (`make eval-live`) shows routing at
+7/12 while intent stays at 7/7, and three of those misses are an empty plan
+that the guard *allowed* — because the local Supervisor supplied a
+plausible-sounding `override_reason` along with its wrong decision. The guard
+is working as specified; the specification did not anticipate a confident
+wrong reason.
+
+Tightening it would mean deciding when to disbelieve an override reason, and
+three observations from one 7B model is not enough to choose that rule — the
+alternative error (ignoring a correct override) is what #77 exists to prevent.
+What the run does establish is that the failure is diagnosable: the trace
+already records `override_reason` and `agrees_with_intent` next to the intent
+prior, so each case can be read rather than guessed at. The finding is in the
+evaluation report under its own heading; the guard is unchanged.
+
+The same run establishes the more useful half: `intent`, `entities`,
+`clarification` and `tool_validation` score identically live and scripted.
+The components built to be deterministic are deterministic with a real model
+behind them, which is the claim the scripted suite could never test.
+
+**#103 — A plan that contradicts itself is not a decision (supersedes the "unchanged" in #102).**
+#102 declined to tighten the empty-plan guard because doing so seemed to mean
+deciding when to disbelieve an override reason. Reading the traces again shows
+a narrower rule that needs no such judgement. Every case #102 recorded had
+`needs_agents: true` with an empty step list: the Supervisor said agents were
+needed and then named none. That decision contradicts itself, so its override
+reason cannot be about the plan it produced. The guard now treats it like a
+broken contract and uses the intent map, recorded as
+`empty_plan_overridden` with the reason "said agents were needed but named
+none".
+
+What #77 protects is untouched: `needs_agents: false` together with an
+override reason is still an explicit, explained decision, and it stands.
+`app/agents/supervisor.py::recover_empty_plan` holds both rules and is unit
+tested on all four shapes. The route trace also records the plan's `source`
+now, so `GET /traces/{id}` no longer shows a real Supervisor decision as
+`"stub"`.
+
+Measured with `make eval-live` (`ollama:qwen2.5:7b-instruct`): live scenarios
+went from 6/11 to 8/11, and routing from 7/12 to 10/12. The scripted suite is
+still 11/11. Of the three that still fail live, two come from a different
+planning miss: for a document-derived task the Supervisor routes straight to
+`task` and skips the `knowledge` step, so the task is created without its
+source link. The third is the sufficiency judge declining an answerable
+question (see the evaluation report, Section 4). Neither one is an empty plan.
+
+**#104 — An undated task request looks in the documents first, decided deterministically.**
+"Add a task to deliver the compliance report" names no deadline, and the
+user's documents are the only place one can come from. The Supervisor's prompt
+already asks for a knowledge-then-task plan for exactly this. After #103, the
+remaining live failures were all the 7B Supervisor routing straight to `task`,
+which created the task with no due date and no source link. Whether a request
+carries a date is not a judgement: the temporal normaliser has already decided
+it. So `ground_undated_task` adds a knowledge step in front of the first task
+step when four things hold: the intent is `create_task`, no time expression
+resolved, the user has documents, and no retrieving step already comes first.
+A lookup that finds nothing costs one search; the task step still runs. The
+trace records `lookup_added`. Measured with `make eval-live`: the two
+document-to-task scenarios that failed after #103 both pass.
+
+**#105 — A lookup that found nothing does not turn a completed action into a decline.**
+Seen in the console after #104: "Added a task: Submit signed compliance form"
+sat under a "Declined — no evidence" badge and above "I could not find
+support…". The decline came from the added lookup, while the task had been
+created (and, here, linked to its passage). `respond.is_declined` now counts a
+turn as declined only when knowledge was insufficient *and* no state-changing
+tool succeeded. The API's `declined` flag and the respond trace both use it,
+so the two can no longer disagree.
+
+**#106 — An explained "no agent needed" yields to a confident classifier.**
+The second live run after #105 dropped "How many open tasks do I have?". The
+classifier gave `analyse_tasks` at high confidence, and the Supervisor answered
+`needs_agents: false` with an override reason, the shape #77 protects. "No agent"
+exists for greetings and out-of-scope questions. When the classifier is at
+least 0.75 confident (the threshold at which the hybrid classifier stops
+consulting the model) that the request needs an agent, dropping it costs the
+user the answer, while running an unneeded agent costs one call. Below that
+confidence the explained decision still stands, and chitchat stays
+agent-free however confident the classifier is.
+
+**#107 — Relative reminders are computed in code, and a missing one is reported.**
+"Remind me the day before" is date arithmetic anchored on a due date that only
+exists once the task does, so neither the model (told never to calculate
+dates) nor the normaliser can resolve it. Live, the Task agent omitted the
+reminder in two of three runs, partly because its prompt said "one request is
+usually one action". Now:
+(1) the prompt asks for every requested action;
+(2) `reminder_offset` parses "the day before", "N days/hours/weeks before",
+and remind_at is computed from the due date the create step actually stored;
+(3) if a reminder was requested but not proposed, it is proposed
+deterministically (the executor still validates it; the trace marks it
+`added_by: reminder_offset_rule`);
+(4) if none could be set, the response says so. This is the synopsis's
+"whether all requested subtasks were completed" check.

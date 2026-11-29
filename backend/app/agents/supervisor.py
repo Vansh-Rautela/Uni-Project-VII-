@@ -81,6 +81,107 @@ def plan_from_decision(decision: SupervisorDecision) -> RoutingPlan:
     )
 
 
+#: Classifier confidence at or above which an explained "no agent needed" is
+#: not believed for an intent that maps to an agent. The same threshold at
+#: which the hybrid intent classifier stops consulting the language model.
+CONFIDENT_INTENT = 0.75
+
+
+def recover_empty_plan(
+    decision: SupervisorDecision,
+    plan: RoutingPlan,
+    intent: str,
+    instruction: str,
+    *,
+    intent_confidence: float = 0.0,
+) -> RoutingPlan | None:
+    """The intent map's plan, when an empty Supervisor plan is a dropped request.
+
+    An empty plan is accepted only as an explicit, explained decision:
+    ``needs_agents`` false *and* an ``override_reason`` (DECISIONS #77). Two
+    shapes are not decisions and fall back to the map (#88, #103):
+
+    * no override reason -- nothing says why the classifier's intent was wrong;
+    * ``needs_agents`` true with no steps -- the decision contradicts itself.
+      Its reason cannot be about *this* plan, because it says agents are needed
+      and then names none. This is the live-model failure #102 recorded.
+
+    * an explained "no agent needed" against a classifier that is confident
+      (>= 0.75) the request needs one (#106). "No agent" exists for greetings
+      and out-of-scope questions; when the classifier is that sure the request
+      is, say, ``analyse_tasks``, dropping it costs the user the answer, while
+      running an agent it did not need costs one call.
+
+    Returns ``None`` when the plan stands, including when the map itself has no
+    agent for the intent (chitchat stays agent-free).
+    """
+    if plan.steps:
+        return None
+    contradictory = decision.needs_agents
+    confident = intent_confidence >= CONFIDENT_INTENT
+    if not contradictory and decision.override_reason and not confident:
+        return None
+    mapped = fallback_plan(intent, instruction)
+    if not mapped.steps:
+        return None
+    if contradictory:
+        why = "said agents were needed but named none"
+    elif decision.override_reason:
+        why = f"declined every agent against a confident classifier ({intent_confidence:.2f})"
+    else:
+        why = "returned no steps without an override reason"
+    return mapped.model_copy(
+        update={"rationale": f"supervisor {why} for intent {intent}; used the intent map"}
+    )
+
+
+def ground_undated_task(
+    plan: RoutingPlan,
+    intent: str,
+    instruction: str,
+    *,
+    has_resolved_date: bool,
+    document_count: int,
+) -> RoutingPlan | None:
+    """Put a knowledge step in front of a task request that has no date.
+
+    "Add a task to deliver the compliance report" names no deadline, and the
+    user's documents are the only place one can come from. The Supervisor is
+    told to plan knowledge-then-task for exactly this, and a local model often
+    does not: it routes straight to ``task``, so the task is created with no due
+    date and no link to its source (DECISIONS #104). Whether the request carries
+    a date is not a judgement call -- the temporal normaliser already decided
+    it -- so the step is added deterministically.
+
+    Returns ``None`` when the plan stands: a date was resolved, the user has no
+    documents, the intent is not ``create_task``, or a retrieving step already
+    precedes the first task step. A lookup that finds nothing costs one search;
+    the task step still runs, it simply has no source to link.
+    """
+    from app.agents.contracts import RoutingStep
+
+    if intent != Intent.CREATE_TASK.value or has_resolved_date or document_count <= 0:
+        return None
+    agents = [s.agent for s in plan.steps]
+    if "task" not in agents:
+        return None
+    if any(a in ("knowledge", "analysis") for a in agents[: agents.index("task")]):
+        return None
+    lookup = RoutingStep(
+        agent="knowledge",
+        instruction=f"Find the deadline or date in the user's documents for: {instruction}",
+        reason="the task request has no date; the documents are where one would come from",
+    )
+    return plan.model_copy(
+        update={
+            "steps": [lookup, *plan.steps],
+            "rationale": (
+                f"{plan.rationale}; " if plan.rationale else ""
+            ) + "added a knowledge lookup before an undated task",
+        }
+    )
+
+
 def fallback_plan(intent: str, instruction: str) -> RoutingPlan:
     """The deterministic intent-to-agent map.
 

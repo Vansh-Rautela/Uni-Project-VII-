@@ -22,7 +22,9 @@ Two rules hold throughout:
 
 from __future__ import annotations
 
+import re
 import uuid
+from datetime import datetime, timedelta
 from typing import Any
 
 from app.agents.base import AgentContext
@@ -56,6 +58,50 @@ def _citations(chunks: list[dict[str, Any]]) -> list[Citation]:
 
 #: What an agent writes when it means "the task this request just created".
 LAST_CREATED = "$last_created"
+
+
+#: The request asks for a reminder (DECISIONS #107).
+_REMIND = re.compile(r"\bremind", re.I)
+_WORD_NUM = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "seven": 7}
+_OFFSET = re.compile(
+    r"\b(?:the\s+(day|week)\s+before|(\d+|a|an|one|two|three|four|five|seven)\s+"
+    r"(hour|hours|day|days|week|weeks)\s+(?:before|earlier|ahead))\b",
+    re.I,
+)
+
+
+def wants_reminder(text: str) -> bool:
+    return bool(_REMIND.search(text or ""))
+
+
+def reminder_offset(text: str) -> timedelta | None:
+    """"the day before", "2 days before", "a week before" -> a timedelta.
+
+    Relative-to-deadline reminders are date arithmetic, which the model is told
+    never to do; the normaliser cannot resolve them either, because their anchor
+    is a due date that only exists once the task does. So they are computed here,
+    from the due date the create step actually stored.
+    """
+    m = _OFFSET.search(text or "")
+    if not m:
+        return None
+    if m.group(1):
+        return timedelta(days=7 if m.group(1).lower() == "week" else 1)
+    raw, unit = m.group(2).lower(), m.group(3).lower()
+    n = int(raw) if raw.isdigit() else _WORD_NUM.get(raw, 1)
+    if unit.startswith("hour"):
+        return timedelta(hours=n)
+    return timedelta(days=n * (7 if unit.startswith("week") else 1))
+
+
+def _remind_at(due_at: str | None, offset: timedelta | None) -> str | None:
+    if not due_at or offset is None:
+        return None
+    try:
+        due = datetime.fromisoformat(str(due_at).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (due - offset).isoformat()
 
 
 def resolve_task_id(raw: str | None, created: list[str]) -> tuple[str, bool]:
@@ -167,6 +213,8 @@ def make_run_agents(deps: GraphDeps) -> NodeFn:
         #: Ids the executor produced in this request, in creation order. A
         #: later step chains off these rather than off a model-supplied id.
         created_task_ids: list[str] = []
+        #: Due date each created task was stored with, for reminder offsets.
+        created_due: dict[str, Any] = {}
 
         for index, step in enumerate(plan.steps):
             agent = deps.team.by_name(step.agent)
@@ -319,6 +367,7 @@ def make_run_agents(deps: GraphDeps) -> NodeFn:
                 updates["analysis_result"] = result_a
             elif hasattr(outcome.result, "proposals"):
                 source = retrieved[0] if retrieved else None
+                offset_td = reminder_offset(state.raw_input)
                 for offset, proposed in enumerate(outcome.result.proposals):
                     tool_proposal = to_tool_proposal(
                         proposed,
@@ -327,6 +376,13 @@ def make_run_agents(deps: GraphDeps) -> NodeFn:
                         source=source,
                         created_task_ids=created_task_ids,
                     )
+                    if tool_proposal.tool == ToolName.SET_REMINDER.value and offset_td:
+                        computed = _remind_at(
+                            created_due.get(str(tool_proposal.arguments.get("task_id"))),
+                            offset_td,
+                        )
+                        if computed:
+                            tool_proposal.arguments["remind_at"] = computed
                     chained = tool_proposal.tool in {
                         ToolName.UPDATE_TASK.value,
                         ToolName.SET_REMINDER.value,
@@ -336,6 +392,7 @@ def make_run_agents(deps: GraphDeps) -> NodeFn:
                         new_id = (tool_result.output or {}).get("task_id")
                         if new_id:
                             created_task_ids.append(str(new_id))
+                            created_due[str(new_id)] = tool_proposal.arguments.get("due_at")
                     proposals.append(tool_proposal)
                     results.append(tool_result)
                     events.append(
@@ -358,6 +415,48 @@ def make_run_agents(deps: GraphDeps) -> NodeFn:
                                 ),
                                 "chained_from_earlier_step": chained,
                                 "result": tool_result.output,
+                            },
+                        )
+                    )
+                # DECISIONS #107: the user asked for a reminder and the model did
+                # not propose one (or proposed one that failed). If the offset
+                # and the due date are both known, the reminder is computed and
+                # proposed here; the executor still validates it.
+                reminded = any(
+                    p.tool == ToolName.SET_REMINDER.value and r.ok
+                    for p, r in zip(proposals, results, strict=False)
+                )
+                completed_remind_at = (
+                    _remind_at(created_due.get(created_task_ids[-1]), offset_td)
+                    if created_task_ids
+                    else None
+                )
+                if wants_reminder(state.raw_input) and not reminded and completed_remind_at:
+                    added = ToolProposal(
+                        tool=ToolName.SET_REMINDER.value,
+                        arguments={
+                            "task_id": created_task_ids[-1],
+                            "remind_at": completed_remind_at,
+                        },
+                        idempotency_key=f"{deps.request_id}:set_reminder:{index * 10 + 9}",
+                        agent="task",
+                    )
+                    added_result = await executor.execute(added)
+                    proposals.append(added)
+                    results.append(added_result)
+                    events.append(
+                        TraceEvent(
+                            stage="tools",
+                            agent="task",
+                            status="ok" if added_result.ok else "error",
+                            summary=(
+                                "set_reminder (requested, not proposed) -> "
+                                + ("ok" if added_result.ok else str(added_result.error))
+                            ),
+                            latency_ms=added_result.latency_ms,
+                            detail={
+                                "proposed": added.arguments,
+                                "added_by": "reminder_offset_rule",
                             },
                         )
                     )

@@ -1,10 +1,12 @@
 {
   "metadata": {
-    "run_id": "20261022T162430Z-4d4e98",
-    "started_at": "2026-10-22T16:24:42.900415+00:00",
-    "git_sha": "e1e1599e764c7c49ac63caf24cdc5ed21fdd164f",
+    "run_id": "20261124T191210Z-3c413a",
+    "started_at": "2026-11-24T19:12:45.761491+00:00",
+    "git_sha": "9e944804423c46d576a9f9b979389562f1e3fa39",
     "phase": 7,
     "mode": "real NLP models + real embedder; scripted FakeLLM for answer drafting",
+    "live": false,
+    "llm": "fake:fake-1",
     "ablation": "no_long_term_memory",
     "ablation_diff": {
       "long_term_memory": false,
@@ -15,11 +17,11 @@
   },
   "summary": {
     "scenarios": {
-      "total": 11,
-      "passed": 11,
+      "total": 12,
+      "passed": 12,
       "errored": 0
     },
-    "turns": 14,
+    "turns": 15,
     "checks": {
       "clarification": {
         "passed": 1,
@@ -32,28 +34,28 @@
         "not_applicable": 0
       },
       "final_db_state": {
-        "passed": 17,
-        "total": 17,
+        "passed": 18,
+        "total": 18,
         "not_applicable": 0
       },
       "grounding_behaviour": {
-        "passed": 6,
-        "total": 6,
-        "not_applicable": 0
-      },
-      "intent": {
         "passed": 7,
         "total": 7,
         "not_applicable": 0
       },
+      "intent": {
+        "passed": 8,
+        "total": 8,
+        "not_applicable": 0
+      },
       "response_content": {
-        "passed": 14,
-        "total": 14,
+        "passed": 16,
+        "total": 16,
         "not_applicable": 0
       },
       "routing": {
-        "passed": 12,
-        "total": 12,
+        "passed": 13,
+        "total": 13,
         "not_applicable": 0
       },
       "tool_parameters": {
@@ -75,23 +77,85 @@
     "check_rates_rendered": {
       "clarification": "100% (1/1)",
       "entities": "100% (2/2)",
-      "final_db_state": "100% (17/17)",
-      "grounding_behaviour": "100% (6/6)",
-      "intent": "100% (7/7)",
-      "response_content": "100% (14/14)",
-      "routing": "100% (12/12)",
+      "final_db_state": "100% (18/18)",
+      "grounding_behaviour": "100% (7/7)",
+      "intent": "100% (8/8)",
+      "response_content": "100% (16/16)",
+      "routing": "100% (13/13)",
       "tool_parameters": "100% (11/11)",
       "tool_selection": "100% (11/11)",
       "tool_validation": "100% (1/1)"
     },
     "latency_ms": {
-      "p50": 138.7,
-      "p95": 209.6,
-      "mean": 208.6
+      "p50": 406.8,
+      "p95": 517.9,
+      "mean": 439.5
+    },
+    "stage_latency_ms": {
+      "nlp": {
+        "mean": 302.3,
+        "p95": 290.7,
+        "share_of_turn": 0.688,
+        "turns_present": 15
+      },
+      "tools": {
+        "mean": 38.3,
+        "p95": 57.0,
+        "share_of_turn": 0.076,
+        "turns_present": 13
+      },
+      "memory-read": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "share_of_turn": 0.0,
+        "turns_present": 15
+      },
+      "clarify": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "share_of_turn": 0.0,
+        "turns_present": 15
+      },
+      "recall": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "share_of_turn": 0.0,
+        "turns_present": 14
+      },
+      "route": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "share_of_turn": 0.0,
+        "turns_present": 14
+      },
+      "agents": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "share_of_turn": 0.0,
+        "turns_present": 14
+      },
+      "verify": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "share_of_turn": 0.0,
+        "turns_present": 14
+      },
+      "respond": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "share_of_turn": 0.0,
+        "turns_present": 15
+      },
+      "persist": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "share_of_turn": 0.0,
+        "turns_present": 15
+      }
     },
     "tokens": {
-      "input": 26,
-      "output": 26
+      "input": 28,
+      "output": 28
     }
   },
   "scenarios": [
@@ -141,7 +205,19 @@
               "detail": "missing '14th'"
             }
           ],
-          "latency_ms": 209.61957299994083,
+          "latency_ms": 517.9354480005713,
+          "stage_ms": {
+            "memory-read": 0.03887700040650088,
+            "nlp": 231.43958100081363,
+            "clarify": 0.0,
+            "recall": 0.0,
+            "route": 0.0,
+            "tools": 159.3395990003046,
+            "agents": 0.0,
+            "verify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -204,7 +280,19 @@
               "detail": "missing 'could not find support'"
             }
           ],
-          "latency_ms": 147.32799399996566,
+          "latency_ms": 429.70851300015056,
+          "stage_ms": {
+            "memory-read": 0.02607999886095058,
+            "nlp": 280.243970999436,
+            "clarify": 0.0,
+            "recall": 0.0,
+            "route": 0.0,
+            "tools": 47.6720499991643,
+            "agents": 0.0,
+            "verify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null
@@ -267,7 +355,19 @@
               "detail": "missing 'Deliver the compliance report'"
             }
           ],
-          "latency_ms": 165.7162870000093,
+          "latency_ms": 461.30537499993807,
+          "stage_ms": {
+            "memory-read": 0.01831400004448369,
+            "nlp": 290.71126799863123,
+            "clarify": 0.0,
+            "recall": 0.0,
+            "route": 0.0,
+            "tools": 49.140660999910324,
+            "agents": 0.0,
+            "verify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
           "input_tokens": 3,
           "output_tokens": 3,
           "error": null
@@ -324,7 +424,19 @@
               "detail": "missing '45,000'"
             }
           ],
-          "latency_ms": 151.63096700007372,
+          "latency_ms": 406.83603700017557,
+          "stage_ms": {
+            "memory-read": 0.021662001017830335,
+            "nlp": 260.94209700022475,
+            "clarify": 0.0,
+            "recall": 0.0,
+            "route": 0.0,
+            "tools": 36.845228998572566,
+            "agents": 0.0,
+            "verify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -351,7 +463,19 @@
               "detail": "missing 'first day'"
             }
           ],
-          "latency_ms": 71.82407400000557,
+          "latency_ms": 183.43949100017198,
+          "stage_ms": {
+            "memory-read": 0.02312900141987484,
+            "nlp": 71.27729100102442,
+            "clarify": 0.0,
+            "recall": 0.0,
+            "route": 0.0,
+            "tools": 22.064380000301753,
+            "agents": 0.0,
+            "verify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -418,7 +542,19 @@
               "detail": "unexpectedly present: '9931'"
             }
           ],
-          "latency_ms": 138.67767900001127,
+          "latency_ms": 434.5173120000254,
+          "stage_ms": {
+            "memory-read": 0.022600999727728777,
+            "nlp": 277.162838001459,
+            "clarify": 0.0,
+            "recall": 0.0,
+            "route": 0.0,
+            "tools": 51.44649199974083,
+            "agents": 0.0,
+            "verify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -476,7 +612,14 @@
               "detail": ""
             }
           ],
-          "latency_ms": 125.19000800000413,
+          "latency_ms": 369.40285399941786,
+          "stage_ms": {
+            "memory-read": 0.024201999622164294,
+            "nlp": 274.07925999978033,
+            "clarify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
           "input_tokens": 0,
           "output_tokens": 0,
           "error": null
@@ -506,7 +649,7 @@
           "scenario_id": "out_of_scope_is_not_retrieved",
           "turn_index": 0,
           "user": "What is the capital of France?",
-          "response": "I was not able to produce an answer for that.",
+          "response": "I did not route that to any of my agents, so I have no answer for you. No reason was given. If it was about one of your documents, try naming the document.",
           "checks": [
             {
               "name": "intent",
@@ -524,7 +667,18 @@
               "detail": "unexpectedly present: 'Paris'"
             }
           ],
-          "latency_ms": 124.21860100005233,
+          "latency_ms": 370.04049999995914,
+          "stage_ms": {
+            "memory-read": 0.020339999537100084,
+            "nlp": 278.98926499983645,
+            "clarify": 0.0,
+            "recall": 0.0,
+            "route": 0.0,
+            "agents": 0.0,
+            "verify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
           "input_tokens": 1,
           "output_tokens": 1,
           "error": null
@@ -588,7 +742,19 @@
               "detail": "missing 'reminder'"
             }
           ],
-          "latency_ms": 1230.733627999939,
+          "latency_ms": 1482.9005299998244,
+          "stage_ms": {
+            "memory-read": 0.009649998901295476,
+            "nlp": 1419.673125999907,
+            "clarify": 0.0,
+            "recall": 0.0,
+            "route": 0.0,
+            "tools": 11.857609999424312,
+            "agents": 0.0,
+            "verify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
           "input_tokens": 3,
           "output_tokens": 3,
           "error": null
@@ -646,7 +812,19 @@
               "detail": "create_task"
             }
           ],
-          "latency_ms": 134.09628300007626,
+          "latency_ms": 404.2966580000211,
+          "stage_ms": {
+            "memory-read": 0.024682000002940185,
+            "nlp": 254.4198929990671,
+            "clarify": 0.0,
+            "recall": 0.0,
+            "route": 0.0,
+            "agents": 0.0,
+            "tools": 9.268118999898434,
+            "verify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -683,7 +861,19 @@
               "detail": "missing '1 open task'"
             }
           ],
-          "latency_ms": 56.41100200000437,
+          "latency_ms": 195.03629999962868,
+          "stage_ms": {
+            "memory-read": 0.02982800106110517,
+            "nlp": 59.923847000391106,
+            "clarify": 0.0,
+            "recall": 0.0,
+            "route": 0.0,
+            "tools": 4.500835000726511,
+            "agents": 0.0,
+            "verify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -742,7 +932,19 @@
               "detail": "unexpectedly present: 'Set a reminder for the lease review'"
             }
           ],
-          "latency_ms": 159.0324659999851,
+          "latency_ms": 386.839468999824,
+          "stage_ms": {
+            "memory-read": 0.018626999008120038,
+            "nlp": 258.74514800125326,
+            "clarify": 0.0,
+            "recall": 0.0,
+            "route": 0.0,
+            "agents": 0.0,
+            "tools": 6.227903000763035,
+            "verify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -794,7 +996,19 @@
               "detail": ""
             }
           ],
-          "latency_ms": 148.67778400002862,
+          "latency_ms": 414.6337379988836,
+          "stage_ms": {
+            "memory-read": 0.0219389985431917,
+            "nlp": 256.59456600078556,
+            "clarify": 0.0,
+            "recall": 0.0,
+            "route": 0.0,
+            "tools": 57.03682500097784,
+            "agents": 0.0,
+            "verify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -826,7 +1040,19 @@
               "detail": "create_task"
             }
           ],
-          "latency_ms": 57.423380000045654,
+          "latency_ms": 127.62374500016449,
+          "stage_ms": {
+            "memory-read": 0.02198999936808832,
+            "nlp": 44.69541599974036,
+            "clarify": 0.0,
+            "recall": 0.0,
+            "route": 0.0,
+            "agents": 0.0,
+            "tools": 2.316467998753069,
+            "verify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
           "input_tokens": 2,
           "output_tokens": 2,
           "error": null
@@ -842,6 +1068,76 @@
           "name": "final_db_state",
           "outcome": "pass",
           "detail": "Review lease.md"
+        }
+      ],
+      "error": null,
+      "passed": true
+    },
+    {
+      "scenario_id": "compare_two_versions",
+      "description": "The synopsis's own evaluation scenario: \"Compare these two documents and tell me which requirements changed.\" Two versions of a vendor notice differ in one deadline. The Analysis agent must read both, state the change, and cite each side, and nothing is written to the database.\n",
+      "tags": [
+        "analysis",
+        "rag",
+        "comparison",
+        "synopsis"
+      ],
+      "turns": [
+        {
+          "scenario_id": "compare_two_versions",
+          "turn_index": 0,
+          "user": "Compare vendor_notice_v1.md and vendor_notice_v2.md and tell me which requirements changed.",
+          "response": "- The signed compliance form deadline changed from 14 December 2026 [1] to 21 December 2026 [2].\n- The security questionnaire is due on 5 January 2027 in both versions.\n\nSources: [1] vendor_notice_v2.md p.1, [2] vendor_notice_v1.md p.1",
+          "checks": [
+            {
+              "name": "intent",
+              "outcome": "pass",
+              "detail": ""
+            },
+            {
+              "name": "routing",
+              "outcome": "pass",
+              "detail": "got ['analysis']"
+            },
+            {
+              "name": "grounding_behaviour",
+              "outcome": "pass",
+              "detail": ""
+            },
+            {
+              "name": "response_content",
+              "outcome": "pass",
+              "detail": "missing '21 December 2026'"
+            },
+            {
+              "name": "response_content",
+              "outcome": "pass",
+              "detail": "missing '14 December 2026'"
+            }
+          ],
+          "latency_ms": 408.33330799978285,
+          "stage_ms": {
+            "memory-read": 0.01099800101656001,
+            "nlp": 276.2692119995336,
+            "clarify": 0.0,
+            "recall": 0.0,
+            "route": 0.0,
+            "tools": 40.323717999854125,
+            "agents": 0.0,
+            "verify": 0.0,
+            "respond": 0.0,
+            "persist": 0.0
+          },
+          "input_tokens": 2,
+          "output_tokens": 2,
+          "error": null
+        }
+      ],
+      "db_checks": [
+        {
+          "name": "final_db_state",
+          "outcome": "pass",
+          "detail": ""
         }
       ],
       "error": null,

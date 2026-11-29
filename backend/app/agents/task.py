@@ -36,7 +36,9 @@ request ("Add a task for the compliance report").
   - NEVER calculate a date. Absolute timestamps are supplied to you already \
 resolved; copy them exactly into due_at or remind_at. If no timestamp was \
 supplied, leave the field null rather than guessing.
-  - Propose only what the user asked for. One request is usually one action.
+  - Propose only what the user asked for, but all of it. A request for a task \
+and a reminder is two actions: create_task, then set_reminder with task_id null \
+(null means the task this request creates).
   - If the request cannot be carried out with these actions, return no \
 proposals and say why in message.
 

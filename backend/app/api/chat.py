@@ -38,6 +38,7 @@ from app.db.repositories import (
 )
 from app.graph.build import run_graph
 from app.graph.deps import GraphDeps
+from app.graph.nodes.respond import is_declined
 from app.graph.state import AgentState
 from app.memory.long_term import LongTermMemoryStore
 from app.memory.short_term import ShortTermMemory, update_salient
@@ -158,7 +159,7 @@ async def chat(
     )
     await db.commit()
 
-    declined = bool(final.knowledge_result and not final.knowledge_result.evidence_sufficient)
+    declined = is_declined(final)
     log.info(
         "chat_completed",
         session_id=str(session.id),

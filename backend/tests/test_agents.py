@@ -381,8 +381,227 @@ def test_an_empty_plan_without_a_reason_falls_back_to_the_map() -> None:
     assert [s.agent for s in mapped.steps] == ["knowledge"]
 
 
+def test_an_explained_no_agent_decision_stands() -> None:
+    """#77: an explicit "no agent needed" with a reason is a decision, kept."""
+    from app.agents.supervisor import recover_empty_plan
+
+    decision = SupervisorDecision(
+        needs_agents=False, agrees_with_intent=False, override_reason="this is a greeting"
+    )
+    plan = plan_from_decision(decision)
+    assert recover_empty_plan(decision, plan, "create_task", "hi there") is None
+
+
+def test_an_unexplained_empty_plan_is_recovered_from_the_map() -> None:
+    """#88, now exercised through the helper the route stage uses."""
+    from app.agents.supervisor import recover_empty_plan
+
+    decision = SupervisorDecision(needs_agents=False, agrees_with_intent=True)
+    recovered = recover_empty_plan(
+        decision, plan_from_decision(decision), "ask_document_question", "when is it due?"
+    )
+    assert recovered is not None
+    assert [s.agent for s in recovered.steps] == ["knowledge"]
+    assert recovered.source == "map"
+
+
+def test_a_self_contradictory_empty_plan_is_recovered_even_with_a_reason() -> None:
+    """#103, found by `make eval-live`: the local Supervisor said agents were
+    needed, named none, and supplied a plausible override reason. The old guard
+    let that through and the task request was dropped."""
+    from app.agents.supervisor import recover_empty_plan
+
+    decision = SupervisorDecision(
+        needs_agents=True,
+        steps=[],
+        agrees_with_intent=False,
+        override_reason="the user uploaded a document, so knowledge may be needed first",
+    )
+    recovered = recover_empty_plan(
+        decision,
+        plan_from_decision(decision),
+        "create_task",
+        "Add a task to renew the insurance policy and remind me the day before.",
+    )
+    assert recovered is not None
+    assert [s.agent for s in recovered.steps] == ["task"]
+    assert "named none" in recovered.rationale
+
+
+def test_a_real_plan_is_never_replaced() -> None:
+    from app.agents.supervisor import recover_empty_plan
+
+    decision = SupervisorDecision(
+        needs_agents=True, steps=[RoutingStep(agent="analysis", instruction="compare")]
+    )
+    plan = plan_from_decision(decision)
+    assert recover_empty_plan(decision, plan, "create_task", "compare") is None
+
+
 def test_chitchat_still_maps_to_no_agent() -> None:
     """The override must not resurrect a request that genuinely needs nobody."""
     from app.agents.supervisor import fallback_plan
 
     assert fallback_plan("chitchat_or_other", "hello there").steps == []
+
+
+# --- #104: an undated task request looks in the documents first ------------
+
+
+def _task_plan() -> object:
+    from app.agents.contracts import RoutingPlan
+
+    return RoutingPlan(steps=[RoutingStep(agent="task", instruction="add it")], source="llm")
+
+
+def test_an_undated_task_gets_a_knowledge_lookup_first() -> None:
+    from app.agents.supervisor import ground_undated_task
+
+    plan = ground_undated_task(
+        _task_plan(),  # type: ignore[arg-type]
+        "create_task",
+        "Add a task to deliver the compliance report.",
+        has_resolved_date=False,
+        document_count=2,
+    )
+    assert plan is not None
+    assert [s.agent for s in plan.steps] == ["knowledge", "task"]
+    assert "undated task" in plan.rationale
+
+
+@pytest.mark.parametrize(
+    ("intent", "has_date", "docs"),
+    [
+        ("create_task", True, 2),  # "by next Friday" resolved: nothing to look up
+        ("create_task", False, 0),  # no documents to look in
+        ("set_reminder", False, 2),  # only task creation is grounded
+    ],
+)
+def test_the_lookup_is_not_added_when_it_cannot_help(
+    intent: str, has_date: bool, docs: int
+) -> None:
+    from app.agents.supervisor import ground_undated_task
+
+    assert (
+        ground_undated_task(
+            _task_plan(),  # type: ignore[arg-type]
+            intent,
+            "add it",
+            has_resolved_date=has_date,
+            document_count=docs,
+        )
+        is None
+    )
+
+
+def test_a_plan_that_already_looks_first_is_left_alone() -> None:
+    from app.agents.contracts import RoutingPlan
+    from app.agents.supervisor import ground_undated_task
+
+    plan = RoutingPlan(
+        steps=[
+            RoutingStep(agent="knowledge", instruction="find the deadline"),
+            RoutingStep(agent="task", instruction="add it"),
+        ]
+    )
+    assert (
+        ground_undated_task(
+            plan, "create_task", "add it", has_resolved_date=False, document_count=1
+        )
+        is None
+    )
+
+
+# --- #105: a lookup that found nothing does not make a created task a decline
+
+
+def _state(*, sufficient: bool, created: bool) -> object:
+    from app.graph.state import AgentState
+    from app.tools.schemas import ToolResult
+
+    results = (
+        [ToolResult(tool="create_task", agent="task", ok=True, output={"id": "t1"})]
+        if created
+        else []
+    )
+    return AgentState(
+        request_id="r",
+        user_id=uuid.uuid4(),
+        session_id=uuid.uuid4(),
+        raw_input="Add a task to submit the signed compliance form.",
+        knowledge_result=KnowledgeResult(
+            answer_draft="", evidence_sufficient=sufficient, insufficiency_reason="no date"
+        ),
+        tool_results=results,
+    )
+
+
+def test_a_created_task_is_not_reported_as_a_decline() -> None:
+    from app.graph.nodes.respond import is_declined
+
+    assert is_declined(_state(sufficient=False, created=True)) is False  # type: ignore[arg-type]
+
+
+def test_an_unsupported_question_is_still_a_decline() -> None:
+    from app.graph.nodes.respond import is_declined
+
+    assert is_declined(_state(sufficient=False, created=False)) is True  # type: ignore[arg-type]
+    assert is_declined(_state(sufficient=True, created=False)) is False  # type: ignore[arg-type]
+
+
+def test_an_explained_no_agent_override_yields_to_a_confident_classifier() -> None:
+    """#106, found by the second live run: "How many open tasks do I have?" was
+    classified analyse_tasks at high confidence and the Supervisor answered
+    "no agent needed" with a reason. The request was dropped."""
+    from app.agents.supervisor import recover_empty_plan
+
+    decision = SupervisorDecision(
+        needs_agents=False, agrees_with_intent=False, override_reason="a simple question"
+    )
+    plan = plan_from_decision(decision)
+    recovered = recover_empty_plan(
+        decision, plan, "analyse_tasks", "How many open tasks do I have?", intent_confidence=0.97
+    )
+    assert recovered is not None
+    assert [s.agent for s in recovered.steps] == ["analysis"]
+    # Below the threshold the explained decision still stands (#77).
+    assert (
+        recover_empty_plan(decision, plan, "analyse_tasks", "hm", intent_confidence=0.5) is None
+    )
+    # And chitchat stays agent-free however confident the classifier is.
+    assert (
+        recover_empty_plan(decision, plan, "chitchat_or_other", "hello", intent_confidence=0.99)
+        is None
+    )
+
+
+# --- #107: relative reminders are computed, and a missing one is reported ---
+
+
+@pytest.mark.parametrize(
+    ("text", "days", "hours"),
+    [
+        ("remind me the day before", 1, 0),
+        ("and remind me 2 days before", 2, 0),
+        ("remind me a week before", 7, 0),
+        ("remind me an hour before", 0, 1),
+        ("remind me three days ahead", 3, 0),
+    ],
+)
+def test_reminder_offsets_are_parsed(text: str, days: int, hours: int) -> None:
+    from datetime import timedelta
+
+    from app.graph.nodes.agents import reminder_offset
+
+    assert reminder_offset(text) == timedelta(days=days, hours=hours)
+
+
+def test_no_offset_means_no_arithmetic() -> None:
+    from app.graph.nodes.agents import _remind_at, reminder_offset, wants_reminder
+
+    assert reminder_offset("remind me on Friday") is None
+    assert wants_reminder("Remind me about it") and not wants_reminder("add a task")
+    assert _remind_at("2026-11-14T00:00:00+00:00", reminder_offset("the day before")) == (
+        "2026-11-13T00:00:00+00:00"
+    )
+    assert _remind_at(None, reminder_offset("the day before")) is None

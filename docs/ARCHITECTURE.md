@@ -124,14 +124,6 @@ The database runs in userspace on port 5433 with pgvector compiled into
 
 ## Evaluation
 
-`eval/` is the harness (built from Phase 1). Ablations are driven entirely by
-`AblationFlags` in `app/core/config.py`, whose defaults *are* the full system
-— so an ablation is fully described by its diff from the defaults, and
-`diff_from_full()` produces that diff for the run record.
-
-
-## Evaluation
-
 `eval/` runs every scenario against the real stack in process -- the same
 graph, tools, repositories and database the API uses.
 
@@ -140,6 +132,15 @@ turn) so runs are deterministic, keyless, and measure the system rather than
 model variance. The embedder is **real**, because retrieval quality and the
 sufficiency threshold are among the things being measured and a non-semantic
 embedder cannot measure them (DECISIONS #27).
+
+The same suite runs unscripted against a live provider (`--live`), writing to
+a separate results file. That is where latency including inference comes from;
+the scripted run's stage table is where the system's own overhead comes from.
+
+**Ablations are configuration, not code paths.** They are driven entirely by
+`AblationFlags` in `app/core/config.py`, whose defaults *are* the full system
+— so an ablation is fully described by its diff from the defaults, and
+`diff_from_full()` produces that diff for the run record.
 
 **Three outcomes, not two.** A check is `pass`, `fail`, or `n/a` -- the last
 meaning the scenario asserted something whose subsystem does not exist in this

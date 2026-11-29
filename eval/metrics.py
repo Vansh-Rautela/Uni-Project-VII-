@@ -34,6 +34,9 @@ class TurnRecord:
     response: str
     checks: list[Check] = field(default_factory=list)
     latency_ms: float = 0.0
+    #: Per-stage latency from the trace, keyed by stage name. Summed per stage
+    #: rather than per node run, so a stage that ran twice reports its total.
+    stage_ms: dict[str, float] = field(default_factory=dict)
     input_tokens: int = 0
     output_tokens: int = 0
     error: str | None = None
@@ -95,6 +98,35 @@ def percentile(values: list[float], p: float) -> float:
     return ordered[index]
 
 
+def stage_latencies(turns: list[TurnRecord]) -> dict[str, dict[str, float]]:
+    """Mean and p95 per stage, plus each stage's share of the mean turn.
+
+    A single end-to-end figure cannot say whether a slow turn is slow because
+    of routing, retrieval or drafting, and those have different fixes. The
+    share column is what makes the answer readable without arithmetic.
+    """
+    buckets: dict[str, list[float]] = {}
+    for turn in turns:
+        for stage, ms in turn.stage_ms.items():
+            buckets.setdefault(stage, []).append(ms)
+
+    total = statistics.fmean([t.latency_ms for t in turns]) if turns else 0.0
+    out: dict[str, dict[str, float]] = {}
+    for stage, samples in buckets.items():
+        mean = statistics.fmean(samples)
+        out[stage] = {
+            "mean": round(mean, 1),
+            "p95": round(percentile(samples, 0.95), 1),
+            # Averaged over every turn, not only the turns the stage ran in,
+            # so the shares of a turn add up.
+            "share_of_turn": round(mean * len(samples) / len(turns) / total, 3)
+            if total and turns
+            else 0.0,
+            "turns_present": len(samples),
+        }
+    return dict(sorted(out.items(), key=lambda kv: -kv[1]["mean"]))
+
+
 def summarise(records: list[ScenarioRecord]) -> dict[str, object]:
     turns = [t for r in records for t in r.turns]
     latencies = [t.latency_ms for t in turns]
@@ -114,6 +146,7 @@ def summarise(records: list[ScenarioRecord]) -> dict[str, object]:
             "p95": round(percentile(latencies, 0.95), 1),
             "mean": round(statistics.fmean(latencies), 1) if latencies else 0.0,
         },
+        "stage_latency_ms": stage_latencies(turns),
         "tokens": {
             "input": sum(t.input_tokens for t in turns),
             "output": sum(t.output_tokens for t in turns),

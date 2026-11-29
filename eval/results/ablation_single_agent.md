@@ -1,9 +1,9 @@
 # Evaluation report
 
-**Run** `20261022T162524Z-dec4a3`  
+**Run** `20261124T191416Z-fc5297`  
 **Phase** 7  
 **Mode** real NLP models + real embedder; scripted FakeLLM for answer drafting  
-**Commit** `e1e1599e764c7c49ac63caf24cdc5ed21fdd164f`  
+**Commit** `9e944804423c46d576a9f9b979389562f1e3fa39`  
 **Embedder** `sentence-transformers:BAAI/bge-small-en-v1.5`  
 **Ablation** single_agent (diff: `{'multi_agent': False, 'nlp_intent_variant': 'finetuned'}`)
 
@@ -11,27 +11,44 @@ Every number below comes from this run. Nothing is estimated.
 
 ## Summary
 
-- Scenarios: **1/11 passed**
-- Turns: 14
-- Latency: p50 130.7 ms, p95 204.5 ms
-- Tokens: 7 in, 7 out
+- Scenarios: **1/12 passed**
+- Turns: 15
+- Latency: p50 434.9 ms, p95 552.4 ms
+- Tokens: 8 in, 8 out
 
-> Latency and token counts are from `FakeLLM`, so they measure the system's own overhead, not model inference. Live-model numbers are a separate run.
+> Latency and token counts are from `FakeLLM`, so they measure the system's own overhead, not model inference. Live-model numbers come from `make eval-live`.
+
+### Where the time goes
+
+| Stage | Mean ms | p95 ms | Share of a turn | Turns present |
+| --- | ---: | ---: | ---: | ---: |
+| `nlp` | 338 | 363 | 70.0% | 15 |
+| `recall` | 40 | 52 | 7.7% | 14 |
+| `tools` | 8 | 11 | 1.4% | 14 |
+| `persist` | 3 | 4 | 0.6% | 15 |
+| `memory-read` | 0 | 0 | 0.0% | 15 |
+| `clarify` | 0 | 0 | 0.0% | 15 |
+| `route` | 0 | 0 | 0.0% | 14 |
+| `agents` | 0 | 0 | 0.0% | 14 |
+| `verify` | 0 | 0 | 0.0% | 14 |
+| `respond` | 0 | 0 | 0.0% | 15 |
+
+Shares are averaged over every turn, not only the turns a stage ran in, so they are comparable across stages and sum to the turn.
 
 ## Metrics
 
 | Metric | Result | What it measures |
 | --- | --- | --- |
-| NLP — intent | 100% (7/7) | Intent accuracy against the labelled expectation |
+| NLP — intent | 100% (8/8) | Intent accuracy against the labelled expectation |
 | NLP — entities | 100% (2/2) | Entity-level F1 |
-| Agent routing | 0% (0/12) | Correct agent chosen for the turn |
+| Agent routing | 0% (0/13) | Correct agent chosen for the turn |
 | Tool selection | 36% (4/11) | Correct tools called, in order |
 | Tool parameters | 42% (5/12) | Correct arguments passed to each tool |
 | Tool validation | — not asserted by any scenario | Bad proposals rejected by the validator |
-| Grounding behaviour | 100% (6/6) | Answered with citations, or declined |
-| Response content | 79% (11/14) | Required content present, forbidden absent |
+| Grounding behaviour | 86% (6/7) | Answered with citations, or declined |
+| Response content | 69% (11/16) | Required content present, forbidden absent |
 | Clarification | 100% (1/1) | Ambiguous input produced a question |
-| Workflow success | 47% (8/17) | Final database state matches |
+| Workflow success | 50% (9/18) | Final database state matches |
 
 ## Scenarios
 
@@ -275,3 +292,22 @@ Entity accuracy is measured on the frozen test split, but no scenario asserted i
 
 - `FAIL` final_db_state — expected 1 task(s), found 0
 - `FAIL` final_db_state — no task titled 'Review lease.md'
+
+### FAIL — compare_two_versions `analysis` `rag` `comparison` `synopsis`
+
+The synopsis's own evaluation scenario: "Compare these two documents and tell me which requirements changed." Two versions of a vendor notice differ in one deadline. The Analysis agent must read both, state the change, and cite each side, and nothing is written to the database.
+
+
+**Turn 1** — Compare vendor_notice_v1.md and vendor_notice_v2.md and tell me which requirements changed.
+
+> I could not find support for that in your uploaded documents, so I would rather not guess. (the model did not produce an answer)
+
+- `ok` intent
+- `FAIL` routing — got []
+- `FAIL` grounding_behaviour — declined=True, citations=False
+- `FAIL` response_content — missing '21 December 2026'
+- `FAIL` response_content — missing '14 December 2026'
+
+**Final database state**
+
+- `ok` final_db_state

@@ -17,6 +17,7 @@ from typing import Any
 
 from app.agents.contracts import Citation
 from app.graph.deps import GraphDeps
+from app.graph.nodes.agents import reminder_offset, wants_reminder
 from app.graph.state import AgentState, NodeFn, TraceEvent
 
 
@@ -41,6 +42,24 @@ def _nothing_ran(state: AgentState) -> str:
         "I was not able to produce an answer for that. The trace for this "
         "request shows which stage stopped."
     )
+
+
+STATE_CHANGING_TOOLS = ("create_task", "update_task", "set_reminder")
+
+
+def is_declined(state: AgentState) -> bool:
+    """Whether this turn is a decline, as the user should see it.
+
+    A knowledge step that found no support is a decline only when nothing else
+    was achieved. When it was a lookup in front of a task (DECISIONS #104) and
+    the task was created, the turn did what was asked: reporting it as
+    "declined -- no evidence" beside "Added a task" contradicted itself
+    (DECISIONS #105).
+    """
+    knowledge = state.knowledge_result
+    if not (knowledge and not knowledge.evidence_sufficient):
+        return False
+    return not any(r.ok and r.output for r in state.tool_results if r.tool in STATE_CHANGING_TOOLS)
 
 
 def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
@@ -81,7 +100,7 @@ def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
                 "it cited, so I would rather not give it to you. "
                 f"({report.detail if report else 'grounding check failed'})"
             )
-        elif knowledge is not None:
+        elif knowledge is not None and is_declined(state):
             answer = (
                 "I could not find support for that in your uploaded documents, "
                 "so I would rather not guess. "
@@ -95,7 +114,7 @@ def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
         state_changes = [
             r
             for r in state.tool_results
-            if r.tool in ("create_task", "update_task", "set_reminder")
+            if r.tool in STATE_CHANGING_TOOLS
         ]
         succeeded = [r for r in state_changes if r.ok and r.output]
         for result in state_changes:
@@ -117,6 +136,21 @@ def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
         if succeeded and actions_verified and state.task_message and len(succeeded) > 1:
             # Several actions at once read better as one sentence.
             action_lines = [state.task_message]
+        # DECISIONS #107: every requested subtask is accounted for. A task the
+        # user asked to be reminded about, with no reminder set, is reported as
+        # incomplete rather than left for the task message to imply.
+        created_ok = any(r.tool == "create_task" for r in succeeded)
+        reminded_ok = any(r.tool == "set_reminder" for r in succeeded)
+        if wants_reminder(state.raw_input) and created_ok and not reminded_ok:
+            reason = (
+                "the task has no due date to count back from"
+                if reminder_offset(state.raw_input)
+                else "no reminder time could be determined"
+            )
+            action_lines = [
+                line for line in action_lines if "reminder" not in line.lower()
+            ] or action_lines
+            action_lines.append(f"You also asked for a reminder, but none was set: {reason}.")
 
         # When the user asked for an action, the outcome of that action leads.
         # Trailing it after a paragraph of document prose buries the one thing
@@ -147,7 +181,7 @@ def make_respond(deps: GraphDeps) -> NodeFn:  # noqa: ARG001
                     status="ok",
                     summary=f"{len(response)} chars, {len(citations)} citation(s)",
                     detail={
-                        "declined": bool(knowledge and not knowledge.evidence_sufficient),
+                        "declined": is_declined(state),
                         "verification": report.status if report else "absent",
                         "withheld_for_grounding": grounding_rejected,
                         "withheld_for_read_back": not actions_verified,

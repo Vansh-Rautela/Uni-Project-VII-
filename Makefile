@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PYTHONPATH := backend:.
 
 .PHONY: help setup up down api worker frontend db-setup db-start db-stop db-status db-reset \
-        migrate migration test test-all lint format typecheck check eval eval-all eval-report ablations retrieval-eval memory-eval verify-eval calibrate nlp-data nlp-stats nlp-check nlp-baselines nlp-layer nlp-variance train-nlp llm-models clean
+        migrate migration test test-all lint format typecheck check eval eval-all eval-live eval-report ablations retrieval-eval memory-eval verify-eval calibrate nlp-data nlp-stats nlp-check nlp-baselines nlp-layer nlp-variance train-nlp llm-models clean
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -70,6 +70,8 @@ memory-eval: ## Memory write precision and recall on the labelled turn set
 	uv run python -m eval.memory_eval
 ablations: ## Run the scenario suite under every ablation (Section 12)
 	uv run python -m eval.ablation_study
+eval-live: ## Run the scenario suite against the configured live model (slow, not a gate)
+	uv run python -m eval.runner --all --live
 eval-report: ## Assemble docs/EVAL_REPORT.md from eval/results/
 	uv run python -m eval.report_card
 eval-all: ## Reproduce every number in docs/EVAL_REPORT.md (slow: retrains the NLP models)

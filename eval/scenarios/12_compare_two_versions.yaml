@@ -1,0 +1,40 @@
+id: compare_two_versions
+description: >
+  The synopsis's own evaluation scenario: "Compare these two documents and
+  tell me which requirements changed." Two versions of a vendor notice differ
+  in one deadline. The Analysis agent must read both, state the change, and
+  cite each side, and nothing is written to the database.
+tags: [analysis, rag, comparison, synopsis]
+
+documents:
+  - name: vendor_notice_v1.md
+    content: |
+      # Vendor Onboarding Notice
+
+      All vendors must submit their signed compliance form by 14 December 2026.
+      The security questionnaire is due on 5 January 2027.
+  - name: vendor_notice_v2.md
+    content: |
+      # Vendor Onboarding Notice (Revised, version 2)
+
+      This revision supersedes the earlier vendor onboarding notice.
+      All vendors must submit their signed compliance form by 21 December 2026.
+      The security questionnaire is due on 5 January 2027.
+
+turns:
+  - user: "Compare vendor_notice_v1.md and vendor_notice_v2.md and tell me which requirements changed."
+    llm:
+      - routing: [analysis]
+      - agent:
+          analysis:
+            findings:
+              - "The signed compliance form deadline changed from 14 December 2026 [1] to 21 December 2026 [2]."
+              - "The security questionnaire is due on 5 January 2027 in both versions."
+    expect:
+      intent: compare_documents
+      agents: [analysis]
+      grounding: answer
+      response_contains: ["21 December 2026", "14 December 2026"]
+
+expect_db:
+  task_count: 0

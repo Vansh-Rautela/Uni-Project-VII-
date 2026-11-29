@@ -64,6 +64,35 @@ def write_reports(
     return json_path, md_path
 
 
+def _stage_table(summary: dict[str, Any]) -> list[str]:
+    """Per-stage latency, so a slow turn can be attributed to a stage.
+
+    Omitted rather than rendered empty when a run predates stage timings, so
+    an older results file still renders.
+    """
+    stages = summary.get("stage_latency_ms") or {}
+    if not stages:
+        return []
+    lines = [
+        "### Where the time goes",
+        "",
+        "| Stage | Mean ms | p95 ms | Share of a turn | Turns present |",
+        "| --- | ---: | ---: | ---: | ---: |",
+    ]
+    for stage, row in stages.items():
+        lines.append(
+            f"| `{stage}` | {row['mean']:.0f} | {row['p95']:.0f} | "
+            f"{row['share_of_turn'] * 100:.1f}% | {row['turns_present']} |"
+        )
+    lines += [
+        "",
+        "Shares are averaged over every turn, not only the turns a stage ran "
+        "in, so they are comparable across stages and sum to the turn.",
+        "",
+    ]
+    return lines
+
+
 def render_markdown(
     metadata: dict[str, Any], summary: dict[str, Any], records: list[ScenarioRecord]
 ) -> str:
@@ -89,10 +118,18 @@ def render_markdown(
         f"- Latency: p50 {summary['latency_ms']['p50']} ms, p95 {summary['latency_ms']['p95']} ms",
         f"- Tokens: {summary['tokens']['input']} in, {summary['tokens']['output']} out",
         "",
-        "> Latency and token counts are from `FakeLLM`, so they measure the "
-        "system's own overhead, not model inference. Live-model numbers are a "
-        "separate run.",
+        (
+            "> Every model call in this run went to a live provider, so the "
+            "latency below is real inference. Scenario outcomes under a live "
+            "model measure the model as well as the system; the scripted run "
+            "is what gates a commit."
+            if metadata.get("live")
+            else "> Latency and token counts are from `FakeLLM`, so they measure "
+            "the system's own overhead, not model inference. Live-model numbers "
+            "come from `make eval-live`."
+        ),
         "",
+        *_stage_table(summary),
         "## Metrics",
         "",
         "| Metric | Result | What it measures |",

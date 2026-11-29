@@ -126,6 +126,18 @@ class _LazyModel:
                 self._tokenizer = AutoTokenizer.from_pretrained(self._directory)
                 self._model = loader.from_pretrained(self._directory)
                 self._model.eval()
+                # The first CPU forward pass pays one-time dispatcher and
+                # kernel initialisation costs. Run it while loading so the
+                # first user request has the same latency profile as later
+                # requests. The result is deliberately discarded.
+                warmup = self._tokenizer(
+                    "warm up",
+                    truncation=True,
+                    max_length=64,
+                    return_tensors="pt",
+                )
+                with torch.inference_mode():
+                    self._model(**warmup).logits
                 # CPU inference: a 66M-parameter model answers in single-digit
                 # milliseconds, and keeping the GPU free matters more here --
                 # on this machine it is shared with the local LLM.
